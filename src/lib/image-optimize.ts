@@ -1,10 +1,11 @@
 // Optimización de imágenes en cliente antes de subir.
 // - Corrige orientación EXIF
 // - Redimensiona a máx 1600px del lado largo
-// - Re-comprime a JPG calidad 0.82
+// - Compresión adaptativa JPG, sin aumentar archivos JPEG ya pequeños
 
 const MAX_SIDE = 1600;
-const QUALITY = 0.82;
+const TARGET_BYTES = 500 * 1024;
+const QUALITIES = [0.82, 0.74, 0.66, 0.58];
 
 // Lee el tag EXIF Orientation (1..8) desde un JPG. Devuelve 1 si no hay o no aplica.
 async function readExifOrientation(file: File): Promise<number> {
@@ -88,6 +89,9 @@ export async function optimizeImage(input: File): Promise<OptimizedImage> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas no disponible");
   ctx.imageSmoothingQuality = "high";
+  // Fondo uniforme para imágenes con transparencia al convertirlas a JPEG.
+  ctx.fillStyle = "#e5e7eb";
+  ctx.fillRect(0, 0, outW, outH);
 
   // Aplicamos transform sobre las dimensiones de salida (ya escaladas).
   applyOrientation(ctx, orientation, outW, outH);
@@ -97,13 +101,25 @@ export async function optimizeImage(input: File): Promise<OptimizedImage> {
   ctx.drawImage(bitmap, 0, 0, drawW, drawH);
   bitmap.close?.();
 
-  const blob: Blob = await new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("No se pudo comprimir"))),
-      "image/jpeg",
-      QUALITY,
-    );
-  });
+  let blob: Blob | undefined;
+  for (const quality of QUALITIES) {
+    const candidate = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error("No se pudo comprimir"))),
+        "image/jpeg",
+        quality,
+      );
+    });
+    if (!blob || candidate.size < blob.size) blob = candidate;
+    if (blob.size <= TARGET_BYTES) break;
+  }
+  if (!blob) throw new Error("No se pudo comprimir");
+
+  // El objetivo es orientativo: no bajar la resolución ni degradar más la foto.
+  // Si el JPEG original ya ocupa menos y no necesitaba reducción, conservarlo.
+  if (/^image\/jpe?g$/i.test(input.type) && scale === 1 && input.size < blob.size) {
+    blob = input;
+  }
 
   const baseName = (input.name || "foto").replace(/\.[^.]+$/, "");
   const file = new File([blob], `${baseName}.jpg`, {
