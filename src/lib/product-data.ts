@@ -5,6 +5,7 @@ import type { Product } from "@/lib/products";
 import { listSheetProducts, type SheetProduct } from "@/lib/sheet-products.functions";
 import { matchesCategory, type CategoryKey } from "@/lib/category-filter";
 import { splitTags } from "@/lib/product-taxonomy";
+import { catalogPhotoDisplay } from "@/lib/catalog-photo-display";
 
 
 const fmt = (raw: string) => {
@@ -20,7 +21,10 @@ export function sheetToProduct(s: SheetProduct): Product {
     .split("|")
     .map((u) => u.trim())
     .filter(Boolean);
-  const images = [s.imagen_url, ...extras].filter(Boolean);
+  const seals = splitTags(s.sellos);
+  const isNew = seals.some((seal) => seal.toLowerCase().startsWith("nuevo"));
+  const image = catalogPhotoDisplay(s.imagen_url || "", isNew);
+  const images = [image, ...extras.map((url) => catalogPhotoDisplay(url, isNew))].filter(Boolean);
   const ideal = splitTags(s.ideal_para);
   return {
     id: s.id || String(s.rowIndex),
@@ -31,12 +35,12 @@ export function sheetToProduct(s: SheetProduct): Product {
     color: s.color || undefined,
     price: fmt(s.precio),
     priceOld: s.precio_anterior ? fmt(s.precio_anterior) : undefined,
-    image: s.imagen_url || "",
+    image,
     images,
     badge: s.destacado ? "Destacado" : undefined,
     description: s.descripcion,
     idealFor: ideal.length ? ideal.join(", ") : undefined,
-    seals: splitTags(s.sellos),
+    seals,
     sizes: splitTags(s.talles),
   };
 }
