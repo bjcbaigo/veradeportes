@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { optimizeImage } from "../src/lib/image-optimize.ts";
+import { cleanBackground, optimizeImage } from "../src/lib/image-optimize.ts";
 
 const originalDocument = globalThis.document;
 const originalBitmap = globalThis.createImageBitmap;
@@ -16,7 +16,7 @@ function browserImage(sizes, width = 2400, height = 1800) {
   qualities.draws = [];
   const canvas = {
     width: 0, height: 0,
-    getContext: () => ({ fillRect() {}, transform() {}, drawImage(...args) { qualities.draws.push(args.slice(1)); } }),
+    getContext: () => ({ fillRect() {}, transform() {}, putImageData() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), drawImage(...args) { qualities.draws.push(args.slice(1)); } }),
     toBlob(callback, mime, quality) {
       qualities.push(quality);
       callback(new Blob([new Uint8Array(sizes[qualities.length - 1] ?? 0)], { type: mime }));
@@ -63,4 +63,36 @@ test("una foto pequeña queda en lienzo 1000px sin inventar resolución", async 
   expect(result.height).toBe(1000);
   expect(result.lowResolution).toBe(true);
   expect(qualities.draws).toEqual([[200, 100, 600, 800]]);
+});
+
+function photo(w, h, bg, paint) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) data.set([...(paint(i % w, Math.floor(i / w)) ?? bg), 255], i * 4);
+  return data;
+}
+const px = (data, w, x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
+const inBox = (x, y) => x >= 6 && x < 14 && y >= 6 && y < 14;
+
+test("un fondo gris parejo queda blanco sin tocar el producto", () => {
+  const data = photo(20, 20, [234, 238, 239], (x, y) => (inBox(x, y) ? [30, 40, 90] : null));
+  expect(cleanBackground(data, 20, 20)).toBe(true);
+  expect(px(data, 20, 0, 0)).toEqual([255, 255, 255]);
+  expect(px(data, 20, 5, 10)).toEqual([255, 255, 255]);
+  expect(px(data, 20, 10, 10)).toEqual([30, 40, 90]);
+});
+
+test("un producto blanco sobre fondo gris no se borra", () => {
+  const data = photo(20, 20, [234, 238, 239], (x, y) => (inBox(x, y) ? [252, 252, 252] : null));
+  expect(cleanBackground(data, 20, 20)).toBe(true);
+  expect(px(data, 20, 10, 10)).toEqual([252, 252, 252]);
+  expect(px(data, 20, 1, 1)).toEqual([255, 255, 255]);
+});
+
+test("una foto con escena o fondo oscuro no se modifica", () => {
+  const scene = photo(20, 20, [0, 0, 0], (x, y) => [(x * 12) % 256, (y * 12) % 256, 120]);
+  const before = [...scene];
+  expect(cleanBackground(scene, 20, 20)).toBe(false);
+  expect([...scene]).toEqual(before);
+  const dark = photo(20, 20, [40, 40, 40], () => null);
+  expect(cleanBackground(dark, 20, 20)).toBe(false);
 });

@@ -317,6 +317,11 @@ function UploadWizard({ pin }: { pin: string }) {
                       {items.length} foto{items.length > 1 ? "s" : ""} · {formatBytes(totalOriginal)} → <strong className="text-vd-navy">{formatBytes(totalOptimized)}</strong>
                     </span>
                   </div>
+                  {items.some((item) => item.backgroundCleaned) && (
+                    <p className="text-xs text-neutral-600" role="status">
+                      Se limpió el fondo de la foto y quedó blanco. Revisá la vista previa antes de enviar.
+                    </p>
+                  )}
                   {items.some((item) => item.lowResolution) && (
                     <p className="text-xs text-destructive" role="status">
                       Hay fotos con menos de 1000 px: se conserva su nitidez original. Para más detalle, reemplazalas por una foto de mayor resolución.

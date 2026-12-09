@@ -2127,6 +2127,7 @@ function ImagePicker({ label, value, onChange }: { label: string; value: string;
     try {
       const opt = await optimizeImage(f);
       URL.revokeObjectURL(opt.previewUrl);
+      if (opt.backgroundCleaned) toast.success("Fondo de la foto limpiado a blanco.");
       if (opt.lowResolution) toast.warning("Foto de baja resolución: usá un original de al menos 1000 px para más nitidez.");
       const buf = await opt.file.arrayBuffer();
       let bin = ""; const bytes = new Uint8Array(buf);
