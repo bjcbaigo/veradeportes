@@ -56,7 +56,7 @@
   --vd-white: #ffffff;
   --vd-background: #fafafa;
   --vd-surface: #f6f7f9;
-  --product-photo: #e5e7eb;
+  --product-photo: oklch(1 0 0);
   --vd-border: #e8ebef;
   --vd-text: #071b3b;
   --vd-text-secondary: #657083;
