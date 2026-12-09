@@ -88,7 +88,7 @@ export function PromoCarousel() {
                     width={800}
                     height={700}
                     loading="eager"
-                    className="absolute inset-0 h-full w-full scale-125 object-contain transition-transform duration-500 group-hover:scale-[1.3]"
+                    className="absolute inset-x-0 bottom-0 top-6 h-[calc(100%-1.5rem)] w-full scale-110 object-contain sm:top-8 sm:h-[calc(100%-2rem)] transition-transform duration-500 group-hover:scale-[1.3]"
                   />
                 </span>
               ) : (
@@ -102,14 +102,14 @@ export function PromoCarousel() {
                 />
               )}
               {!newHero?.image && <span className="absolute inset-0 bg-gradient-to-t from-ink/95 via-ink/30 to-transparent" />}
-              <span className="absolute right-2 top-2 rounded-full bg-background px-2 py-1 text-[8px] font-black uppercase tracking-wide text-foreground sm:right-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-[11px]">
+              <span className="absolute left-2 top-2 z-10 rounded-full bg-primary px-2 py-1 text-[8px] font-black uppercase tracking-wide text-primary-foreground sm:left-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-[11px]">
                 Nuevos ingresos
               </span>
-              <span className={`flex flex-col items-start gap-0.5 p-2.5 sm:gap-1.5 ${newHero?.image ? "bg-ink sm:px-5 sm:py-3" : "absolute inset-x-0 bottom-0 sm:p-5"}`}>
+              <span className={`flex flex-col items-start gap-0.5 p-2.5 sm:gap-1.5 ${newHero?.image ? "shrink-0 bg-ink px-2.5 py-1.5 sm:px-5 sm:py-3" : "absolute inset-x-0 bottom-0 sm:p-5"}`}>
                 <span className="font-display text-sm font-black uppercase leading-none text-ink-foreground sm:text-3xl">
                   {newHero ? newHero.brand : editorial.title}
                 </span>
-                <span className="line-clamp-1 text-[9px] font-semibold text-ink-foreground/85 sm:text-sm">
+                <span className={`line-clamp-1 text-[9px] font-semibold text-ink-foreground/85 sm:text-sm ${newHero?.image ? "hidden sm:block" : ""}`}>
                   {newHero ? newHero.name : editorial.subtitle}
                 </span>
                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-background px-2.5 py-1 text-[9px] font-black text-foreground transition group-hover:bg-primary group-hover:text-primary-foreground sm:mt-2 sm:px-4 sm:py-1.5 sm:text-xs">
