@@ -60,7 +60,7 @@ export function NewsCarousel() {
               to={productPath(product) as "/"}
               aria-hidden={i >= items.length ? true : undefined}
               tabIndex={i >= items.length ? -1 : undefined}
-              className="relative mr-2 block aspect-[4/5] w-28 shrink-0 overflow-hidden rounded-xl bg-[#e5e7eb] sm:w-32 lg:w-36"
+              className="relative mr-2 block aspect-[4/5] w-28 shrink-0 overflow-hidden rounded-xl bg-product-photo sm:w-32 lg:w-36"
             >
               <img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-contain p-2" />
               <span className="absolute left-1.5 top-1.5 rounded-full bg-primary px-2 py-0.5 text-[9px] font-black uppercase text-primary-foreground">

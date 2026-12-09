@@ -77,7 +77,7 @@ export function PromoCarousel() {
             <button
               type="button"
               onClick={() => emitCategory(newProducts.length > 0 ? "Nuevos" : "Todos")}
-              className="group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg bg-ink text-left shadow-md sm:aspect-[16/8]"
+              className={`group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg text-left shadow-md sm:aspect-[16/8] ${newHero?.image ? "bg-product-photo" : "bg-ink"}`}
             >
               <img
                 src={newHero?.image || editorial.image}
@@ -91,11 +91,11 @@ export function PromoCarousel() {
                     : "absolute inset-0 h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
                 }
               />
-              <span className="absolute inset-0 bg-gradient-to-t from-ink/95 via-ink/30 to-transparent" />
+              {!newHero?.image && <span className="absolute inset-0 bg-gradient-to-t from-ink/95 via-ink/30 to-transparent" />}
               <span className="absolute right-2 top-2 rounded-full bg-background px-2 py-1 text-[8px] font-black uppercase tracking-wide text-foreground sm:right-3 sm:top-3 sm:px-3 sm:py-1.5 sm:text-[11px]">
                 Nuevos ingresos
               </span>
-              <span className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 p-2.5 sm:gap-1.5 sm:p-5">
+              <span className={`absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 p-2.5 sm:gap-1.5 sm:p-5 ${newHero?.image ? "bg-ink/85" : ""}`}>
                 <span className="font-display text-sm font-black uppercase leading-none text-ink-foreground sm:text-3xl">
                   {newHero ? newHero.brand : editorial.title}
                 </span>
