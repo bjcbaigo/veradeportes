@@ -104,7 +104,7 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
         <div className="grid bg-white md:grid-cols-2">
           <div className="flex flex-col gap-2 p-3 md:p-4">
             <div
-              className="aspect-square cursor-zoom-in overflow-hidden rounded-[14px] bg-secondary flex items-center justify-center"
+              className="aspect-square cursor-zoom-in overflow-hidden rounded-[14px] bg-product-photo flex items-center justify-center"
               onMouseEnter={() => setHovering(true)}
               onMouseLeave={() => setHovering(false)}
               onMouseMove={handleMouseMove}
@@ -113,7 +113,7 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
                 <img
                   src={mainImage}
                   alt={product.name}
-                  className="h-full w-full object-contain transition-transform duration-300 ease-out will-change-transform"
+                  className="h-full w-full object-contain p-[10%] transition-transform duration-300 ease-out will-change-transform"
                   style={{
                     transform: hovering ? "scale(1.7)" : "scale(1)",
                     transformOrigin: `${origin.x}% ${origin.y}%`,
@@ -131,7 +131,7 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
                     key={i}
                     type="button"
                     onClick={() => setActive(i)}
-                    className={`h-14 w-14 shrink-0 rounded-md overflow-hidden bg-[#f3f4f6] border-2 transition ${
+                    className={`h-14 w-14 shrink-0 rounded-md overflow-hidden bg-product-photo border-2 transition ${
                       i === active ? "border-primary" : "border-transparent hover:border-border"
                     }`}
                     aria-label={`Ver foto ${i + 1}`}

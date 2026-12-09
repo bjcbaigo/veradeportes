@@ -164,12 +164,12 @@ function ProductoPage() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-[18px] bg-secondary">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-[18px] bg-product-photo">
               {mainImage ? (
                 <img
                   src={mainImage}
                   alt={product.name}
-                  className="h-full w-full object-contain"
+                  className="h-full w-full object-contain p-[10%]"
                 />
               ) : (
                 <span className="text-xs text-muted-foreground">Sin imagen</span>
@@ -188,7 +188,7 @@ function ProductoPage() {
                     type="button"
                     onClick={() => setActive(i)}
                     aria-label={`Ver foto ${i + 1}`}
-                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 bg-secondary transition ${
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 bg-product-photo transition ${
                       i === active ? "border-primary" : "border-transparent hover:border-border"
                     }`}
                   >

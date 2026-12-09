@@ -55,16 +55,16 @@ export function ProductCard({ product, onSelect, compact = false }: Props) {
         }
       }}
     >
-      <div className="relative bg-secondary p-2">
-        <div className="relative aspect-square w-full overflow-hidden rounded-md bg-secondary">
+      <div className="relative bg-product-photo p-2">
+        <div className="relative aspect-square w-full overflow-hidden rounded-md bg-product-photo">
           {product.image ? (
             <img
               src={product.image}
               alt={product.name}
               loading="lazy"
               width={360}
-              height={300}
-              className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.035]"
+              height={360}
+              className="h-full w-full object-contain p-[10%] transition duration-300 group-hover:scale-[1.035]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">

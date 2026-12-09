@@ -300,7 +300,7 @@ function UploadWizard({ pin }: { pin: string }) {
                   <div className="grid grid-cols-3 gap-2">
                     {items.map((it, i) => (
                       <div key={i} className="relative">
-                        <img src={it.previewUrl} alt="" className="h-24 w-full rounded-lg object-cover" />
+                        <img src={it.previewUrl} alt="" className="aspect-square w-full rounded-lg bg-product-photo object-contain" />
                         <button type="button" onClick={() => removeAt(i)}
                           className="absolute right-1 top-1 rounded-full bg-vd-navy/80 px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground hover:bg-vd-navy">
                           ✕
@@ -317,6 +317,11 @@ function UploadWizard({ pin }: { pin: string }) {
                       {items.length} foto{items.length > 1 ? "s" : ""} · {formatBytes(totalOriginal)} → <strong className="text-vd-navy">{formatBytes(totalOptimized)}</strong>
                     </span>
                   </div>
+                  {items.some((item) => item.lowResolution) && (
+                    <p className="text-xs text-destructive" role="status">
+                      Hay fotos con menos de 1000 px: se conserva su nitidez original. Para más detalle, reemplazalas por una foto de mayor resolución.
+                    </p>
+                  )}
                   <button type="button" onClick={() => fileRef.current?.click()}
                     className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50">
                     + Agregar más fotos
