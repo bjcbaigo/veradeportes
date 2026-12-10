@@ -21,3 +21,8 @@
 - [x] Agregar borde a Nuevos ingresos y agrandar su foto.
 - [x] Quitar fondo gris de la tarjeta Oferta.
 - [x] Verificar ambas tarjetas con Adidas reales en escritorio y móvil.
+
+## Fondos del panel
+- [x] Unificar cajas y miniaturas en blanco y limpiar fondos claros uniformes en copias de presentación.
+- [x] Panel autenticado y 8 pruebas verificadas; se generaron copias blancas para fotos compatibles.
+- [ ] Completar verificación de todas las fotos antiguas: algunas descargas de Google fallan o no permiten leer sus píxeles.

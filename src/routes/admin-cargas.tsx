@@ -30,6 +30,7 @@ import { TallesPicker } from "@/components/TallesPicker";
 import { evaluateReadiness, type ReadinessResult } from "@/lib/product-readiness";
 import { productPath, productUrl } from "@/lib/product-url";
 import { AiContentStudio } from "@/components/studio/AiContentStudio";
+import { PanelProductPhoto } from "@/components/studio/PanelProductPhoto";
 import { ImageWorkbench } from "@/components/studio/ImageWorkbench";
 import { InstagramPublication } from "@/components/studio/InstagramPublication";
 import logoVera from "@/assets/logo-vera.png";
@@ -704,10 +705,10 @@ function CargaCard({ items, onEdit, onDescartar }: { items: Carga[]; onEdit: () 
   const isGroup = items.length > 1;
   return (
     <div className="overflow-hidden rounded-xl border border-[#DDE3EA] bg-white shadow-[0_3px_10px_rgba(7,27,59,0.08)]">
-      <div className="relative aspect-square bg-[#e5e7eb]">
+      <div className="relative aspect-square bg-product-photo">
         {primary.url_imagen ? (
           <a href={primary.url_drive || primary.url_imagen} target="_blank" rel="noreferrer">
-            <img src={thumb(primary.url_imagen, 600)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+            <PanelProductPhoto src={thumb(primary.url_imagen, 600)} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" />
           </a>
         ) : <div className="grid h-full place-items-center text-xs text-neutral-400">sin imagen</div>}
         {isGroup && (
@@ -717,9 +718,9 @@ function CargaCard({ items, onEdit, onDescartar }: { items: Carga[]; onEdit: () 
         )}
       </div>
       {isGroup && (
-        <div className="flex gap-1 overflow-x-auto border-t border-neutral-100 bg-neutral-50 px-2 py-1.5">
+        <div className="flex gap-1 overflow-x-auto border-t border-neutral-100 bg-product-photo px-2 py-1.5">
           {items.map(c => (
-            <img key={c.id} src={thumb(c.url_imagen, 200)} alt="" className="h-10 w-10 flex-shrink-0 rounded border border-neutral-200 bg-white object-contain" loading="lazy" />
+            <PanelProductPhoto key={c.id} src={thumb(c.url_imagen, 200)} alt="" className="h-10 w-10 flex-shrink-0 rounded border border-neutral-200 bg-white object-contain" loading="lazy" />
           ))}
         </div>
       )}
@@ -772,9 +773,9 @@ function StudioCard({ producto: p }: { producto: Producto }) {
 
   return (
     <div className={`overflow-hidden rounded-xl border bg-white shadow-sm ${archivado ? "border-neutral-200 opacity-60" : "border-neutral-200"}`}>
-      <div className="relative aspect-square bg-[#e5e7eb]">
+      <div className="relative aspect-square bg-product-photo">
         {p.url_imagen ? (
-          <img src={thumb(p.url_imagen, 600)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+          <PanelProductPhoto src={thumb(p.url_imagen, 600)} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" />
         ) : (
           <div className="grid h-full place-items-center text-xs font-semibold text-neutral-400">Foto faltante</div>
         )}
@@ -1060,17 +1061,17 @@ function ProductoEditor({ cargas, onClose }: { cargas: Carga[]; onClose: () => v
         </div>
         <div className="grid gap-4 p-5 md:grid-cols-[220px_1fr]">
           <div className="space-y-2">
-            {primary.url_imagen && <img src={thumb(primary.url_imagen, 1200)} alt="" className="aspect-square w-full rounded-lg border border-neutral-200 object-contain bg-neutral-100" />}
+            {primary.url_imagen && <PanelProductPhoto src={thumb(primary.url_imagen, 1200)} alt="" className="aspect-square w-full rounded-lg border border-neutral-200 object-contain bg-product-photo" />}
             {isGroup && (
               <>
                 <p className="text-[12px] font-semibold text-neutral-700">Elegí la foto principal:</p>
                 <div className="grid grid-cols-4 gap-1.5">
                   {cargas.map((c, i) => (
                     <button key={c.id} type="button" onClick={() => setPrimaryIdx(i)}
-                      className={`aspect-square overflow-hidden rounded-md border-2 bg-neutral-100 ${
+                      className={`aspect-square overflow-hidden rounded-md border-2 bg-product-photo ${
                         i === primaryIdx ? "border-orange-500 ring-2 ring-orange-200" : "border-neutral-200 hover:border-neutral-400"
                       }`}>
-                      <img src={thumb(c.url_imagen, 200)} alt="" className="h-full w-full object-contain" loading="lazy" />
+                      <PanelProductPhoto src={thumb(c.url_imagen, 200)} alt="" className="h-full w-full object-contain" loading="lazy" />
                     </button>
                   ))}
                 </div>
@@ -1405,7 +1406,7 @@ function StudioEditor({ producto: p, onClose }: { producto: Producto; onClose: (
                 <span className="block text-[12px] font-bold uppercase tracking-wide text-neutral-600">Otras extras ({extraList.length - 1})</span>
                 <div className="mt-1 flex gap-1.5 overflow-x-auto">
                   {extraList.slice(1).map((u, i) => (
-                    <img key={i} src={thumb(u, 200)} alt="" className="h-14 w-14 shrink-0 rounded border border-neutral-200 bg-neutral-50 object-contain" loading="lazy" />
+                    <PanelProductPhoto key={i} src={thumb(u, 200)} alt="" className="h-14 w-14 shrink-0 rounded border border-neutral-200 bg-product-photo object-contain" loading="lazy" />
                   ))}
                 </div>
               </div>
@@ -1894,7 +1895,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         {extraList.length > 0 && (
           <div className="flex gap-1.5 overflow-x-auto">
             {[imagen, ...extraList].filter(Boolean).map((src, i) => (
-              <img key={i} src={thumb(src, 200)} alt="" className="h-14 w-14 shrink-0 rounded border border-neutral-200 bg-neutral-50 object-contain" loading="lazy" />
+              <PanelProductPhoto key={i} src={thumb(src, 200)} alt="" className="h-14 w-14 shrink-0 rounded border border-neutral-200 bg-product-photo object-contain" loading="lazy" />
             ))}
           </div>
         )}
@@ -2079,8 +2080,8 @@ function LandingView() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {q.data.map(p => (
               <div key={p.rowIndex} className={`overflow-hidden rounded-xl border bg-white shadow-sm ${p.activo ? "border-neutral-200" : "border-neutral-200 opacity-60"}`}>
-                <div className="relative aspect-square bg-[#e5e7eb]">
-                  {p.imagen_url && <img src={thumb(p.imagen_url, 600)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
+                <div className="relative aspect-square bg-product-photo">
+                  {p.imagen_url && <PanelProductPhoto src={thumb(p.imagen_url, 600)} alt="" className="absolute inset-0 h-full w-full object-contain" loading="lazy" />}
                 </div>
                 <div className="space-y-1.5 p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -2145,7 +2146,7 @@ function ImagePicker({ label, value, onChange }: { label: string; value: string;
       <label className="text-xs font-medium text-neutral-600">{label}</label>
       <div className="flex items-start gap-2">
         {value ? (
-          <img src={thumb(value, 200)} alt="" className="h-16 w-16 rounded border border-neutral-200 bg-neutral-100 object-contain" loading="lazy" />
+          <PanelProductPhoto src={thumb(value, 200)} alt="" className="h-16 w-16 rounded border border-neutral-200 bg-product-photo object-contain" loading="lazy" />
         ) : (
           <div className="grid h-16 w-16 place-items-center rounded border border-dashed border-neutral-300 bg-neutral-50 text-[12px] font-semibold text-neutral-400">
             Sin foto

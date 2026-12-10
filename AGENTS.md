@@ -6,3 +6,5 @@
 - Clean dirty photo backgrounds inside the shared image optimizer, only when the photo border is light, neutral and uniform, flood-filling from the border; this whitens studio backgrounds without erasing light products or altering scene photos.
 
 - Keep weekly offers driven by the shared offer filter and separate from featured/new product tabs; do not infer promotion expiry dates from the calendar.
+
+- Render legacy admin product photos through a source-keyed, bounded presentation cache using the shared safe background cleaner; preserve stored originals and fall back unchanged when cross-origin pixels are unavailable.
