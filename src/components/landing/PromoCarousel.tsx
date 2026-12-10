@@ -77,7 +77,7 @@ export function PromoCarousel() {
             <button
               type="button"
               onClick={() => emitCategory(newProducts.length > 0 ? "Nuevos" : "Todos")}
-              className={`group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg text-left shadow-md sm:aspect-[16/8] ${newHero?.image ? "flex flex-col bg-product-photo" : "bg-ink"}`}
+              className={`group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg border border-border text-left shadow-md sm:aspect-[16/8] ${newHero?.image ? "flex flex-col bg-product-photo" : "bg-ink"}`}
             >
               {newHero?.image ? (
                 // La foto ocupa solo el espacio libre sobre la franja de texto.
@@ -88,7 +88,7 @@ export function PromoCarousel() {
                     width={800}
                     height={700}
                     loading="eager"
-                    className="absolute inset-x-0 bottom-0 top-6 h-[calc(100%-1.5rem)] w-full scale-110 object-contain sm:top-8 sm:h-[calc(100%-2rem)] transition-transform duration-500 group-hover:scale-[1.3]"
+                    className="absolute inset-0 h-full w-full scale-[1.65] object-contain transition-transform duration-500 group-hover:scale-[1.75] sm:scale-[1.8] sm:group-hover:scale-[1.9] motion-reduce:transition-none"
                   />
                 </span>
               ) : (
@@ -127,7 +127,7 @@ export function PromoCarousel() {
                 setSelected(offerProduct);
                 setOpen(true);
               }}
-              className="group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg bg-secondary text-left shadow-md ring-1 ring-border sm:aspect-[16/8]"
+              className="group relative aspect-[8/7] min-w-0 overflow-hidden rounded-lg bg-product-photo text-left shadow-md ring-1 ring-border sm:aspect-[16/8]"
             >
               <span className="absolute left-2 top-2 z-20 flex h-5 items-center sm:left-4 sm:top-4 sm:h-7">
                 {brandLogo(offerProduct.brand) ? (

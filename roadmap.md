@@ -16,3 +16,8 @@
 - [x] Mostrar ofertas reales en fila independiente y quitar vencimiento ficticio.
 - [x] Separar Destacados/Nuevos y corregir su enlace.
 - [x] Verificar móvil y escritorio: sección y enlace correctos; catálogo disponible sin ofertas, pendiente comprobar Adidas real con datos visibles.
+
+## Tarjetas promocionales
+- [x] Agregar borde a Nuevos ingresos y agrandar su foto.
+- [x] Quitar fondo gris de la tarjeta Oferta.
+- [x] Verificar ambas tarjetas con Adidas reales en escritorio y móvil.
