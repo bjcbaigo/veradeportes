@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BottomNav } from "@/components/landing/BottomNav";
 import { Brands } from "@/components/landing/Brands";
-import { Categories } from "@/components/landing/Categories";
 import { FeaturedOffers } from "@/components/landing/FeaturedOffers";
 import { Footer } from "@/components/landing/Footer";
 import { Header } from "@/components/landing/Header";
@@ -48,7 +47,6 @@ function StorefrontPage() {
       <HomeHero />
       <div className="bg-ink px-3 pb-3 pt-2 md:hidden"><NewsCarousel /></div>
       <main>
-        <Categories />
         <PromoCarousel />
         <WeeklyDealsBanner />
         <FeaturedOffers />

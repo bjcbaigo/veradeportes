@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Header } from "@/components/landing/Header";
 import { Hero } from "@/components/landing/Hero";
-import { Categories } from "@/components/landing/Categories";
 import { Brands } from "@/components/landing/Brands";
 import { Products } from "@/components/landing/Products";
 import { Promo } from "@/components/landing/Promo";
@@ -23,6 +22,8 @@ export const Route = createFileRoute("/preview")({
           "Zapatillas, remeras, shorts, buzos y accesorios deportivos en Vera, Santa Fe. Atención personalizada, retiro en local y consultas por WhatsApp.",
       },
       { property: "og:title", content: "Vera Deportes — Tienda deportiva en Vera, Santa Fe" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
         content:
@@ -40,7 +41,6 @@ function PreviewPage() {
       <main>
         <Hero />
         <Brands />
-        <Categories />
         <Products />
         <Promo />
         <Trust />
