@@ -4,6 +4,7 @@ import { ProductDetailDialog } from "@/components/landing/ProductDetailDialog";
 import { ProductCard } from "@/components/landing/ProductCard";
 import { filterProducts, useProductsData } from "@/lib/product-data";
 import type { Product } from "@/lib/products";
+import { Button } from "@/components/ui/button";
 
 export function FeaturedOffers() {
   const { products } = useProductsData();
@@ -22,14 +23,15 @@ export function FeaturedOffers() {
   }
 
   return (
-    <section id="ofertas" className="bg-background py-4 sm:bg-secondary sm:py-12">
+    <section id="destacados" className="border-t border-border bg-background py-4 sm:bg-secondary sm:py-12">
       <div className="mx-auto max-w-6xl px-3 sm:px-4 xl:max-w-7xl xl:px-6">
         <div className="mb-3 flex items-end justify-between gap-4 sm:mb-5">
           <div>
-            <h2 className="sr-only">Más vendidos y nuevos ingresos</h2>
+            <h2 className="sr-only">Destacados y nuevos ingresos</h2>
             <div role="tablist" className="inline-flex rounded-full bg-secondary p-1 ring-1 ring-border sm:bg-background">
-              {([["vendidos", "Más vendidos"], ["nuevos", "Nuevos ingresos"]] as const).map(([k, l]) => (
-                <button
+              {([["vendidos", "Destacados"], ["nuevos", "Nuevos ingresos"]] as const).map(([k, l]) => (
+                <Button
+                  variant="ghost"
                   key={k}
                   type="button"
                   role="tab"
@@ -38,15 +40,15 @@ export function FeaturedOffers() {
                   className={`rounded-full px-3 py-1.5 text-xs font-black uppercase transition sm:px-5 sm:text-sm ${tab === k ? "bg-primary text-primary-foreground" : "text-foreground hover:text-primary"}`}
                 >
                   {l}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
           <a
-            href="/ofertas"
+            href="/tienda#productos"
             className="-mr-1 inline-flex min-h-[40px] items-center gap-1 px-1 text-xs font-bold text-primary lg:text-sm"
           >
-            Ver mas <ArrowRight className="h-3.5 w-3.5" />
+            Ver catálogo <ArrowRight className="h-3.5 w-3.5" />
           </a>
         </div>
 

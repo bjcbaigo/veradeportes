@@ -11,3 +11,8 @@
 ## Abierto
 - [ ] Publicar (Publish del editor) para que producción reciba esta feature + el diagnóstico Instagram [IG-DIAG-v2] (commit b59ecf2). Producción hoy sirve build viejo (coming soon).
 - [ ] Tras publicar: reintentar publicación Instagram y leer el error detallado por etapa.
+
+## Separación de ofertas
+- [x] Mostrar ofertas reales en fila independiente y quitar vencimiento ficticio.
+- [x] Separar Destacados/Nuevos y corregir su enlace.
+- [x] Verificar móvil y escritorio: sección y enlace correctos; catálogo disponible sin ofertas, pendiente comprobar Adidas real con datos visibles.

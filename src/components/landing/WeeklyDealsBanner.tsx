@@ -1,49 +1,39 @@
-import { useEffect, useState } from "react";
-import { Flame } from "lucide-react";
-
-function nextSundayEnd(now: Date) {
-  const d = new Date(now);
-  d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
-  d.setHours(23, 59, 59, 0);
-  return d;
-}
+import { useState } from "react";
+import { ArrowRight, Flame } from "lucide-react";
+import { ProductCard } from "@/components/landing/ProductCard";
+import { ProductDetailDialog } from "@/components/landing/ProductDetailDialog";
+import { Button } from "@/components/ui/button";
+import { filterProducts, useProductsData } from "@/lib/product-data";
+import type { Product } from "@/lib/products";
 
 export function WeeklyDealsBanner() {
-  const [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setLeft(Math.max(0, nextSundayEnd(new Date()).getTime() - Date.now()));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, []);
-  const s = Math.floor((left ?? 0) / 1000);
-  const parts = [
-    [Math.floor(s / 86400), "días"],
-    [Math.floor((s % 86400) / 3600), "hs"],
-    [Math.floor((s % 3600) / 60), "min"],
-    [s % 60, "seg"],
-  ] as const;
+  const { products, isLoading, isError } = useProductsData();
+  const offers = filterProducts(products, "Ofertas");
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <section className="bg-background pt-4 sm:pt-8">
+    <section id="ofertas" aria-label="Ofertas de la semana" className="bg-background py-4 sm:py-8">
       <div className="mx-auto max-w-6xl px-3 sm:px-4 xl:max-w-7xl xl:px-6">
-        <a href="/ofertas" className="flex flex-col gap-3 rounded-lg bg-ink px-4 py-3 text-ink-foreground shadow-md sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
           <div className="flex items-center gap-3">
             <Flame className="h-6 w-6 shrink-0 text-primary" />
             <div>
-              <p className="font-display text-base font-black uppercase sm:text-2xl">Ofertas de la semana</p>
-              <p className="text-[11px] text-ink-foreground/75 sm:text-sm">Terminan el domingo a la noche · Ver todas</p>
+              <h2 className="font-display text-base font-black uppercase text-foreground sm:text-2xl">Ofertas de la semana</h2>
             </div>
           </div>
-          <div className="flex gap-1.5" aria-label="Tiempo restante">
-            {parts.map(([v, l]) => (
-              <span key={l} className="min-w-[52px] rounded-md bg-primary px-2 py-1 text-center text-primary-foreground">
-                <span className="block font-display text-lg font-black leading-none tabular-nums">{left === null ? "--" : String(v).padStart(2, "0")}</span>
-                <span className="text-[9px] font-bold uppercase">{l}</span>
-              </span>
+          <Button asChild variant="link" size="sm"><a href="/ofertas">Ver todas <ArrowRight /></a></Button>
+        </div>
+        {offers.length ? (
+          <div className="flex gap-3 overflow-x-auto pb-3">
+            {offers.map(product => (
+              <div key={product.id} className="w-[calc((100%-0.75rem)/2)] shrink-0 sm:w-56">
+                <ProductCard product={product} compact onSelect={product => { setSelected(product); setOpen(true); }} />
+              </div>
             ))}
           </div>
-        </a>
+        ) : <p className="py-3 text-sm text-muted-foreground">{isLoading ? "Cargando ofertas…" : isError ? "No pudimos cargar las ofertas. Intentá nuevamente." : "No hay ofertas activas por el momento."}</p>}
       </div>
+      <ProductDetailDialog product={selected} open={open} onOpenChange={setOpen} />
     </section>
   );
 }
