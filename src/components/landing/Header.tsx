@@ -1,6 +1,7 @@
 import { Facebook, Instagram, Menu, ShoppingCart, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "@/components/landing/HeaderSearch";
+import { ChristmasTrim } from "@/components/landing/ChristmasTrim";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import logoEmblem from "@/assets/logo-vera-emblema-final.png.asset.json";
 import { useCart } from "@/lib/cart";
@@ -110,6 +111,7 @@ export function Header() {
       <div className="px-3 pb-2 lg:hidden">
         <HeaderSearch />
       </div>
+      <ChristmasTrim />
 
       {open && (
         <div

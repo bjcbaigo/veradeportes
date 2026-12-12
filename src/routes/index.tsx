@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Instagram, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SplashScreen } from "@/components/SplashScreen";
+import { ChristmasTrim } from "@/components/landing/ChristmasTrim";
 import { PrivateAccess } from "@/components/PrivateAccess";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import logoAsset from "@/assets/logo-vera.png.asset.json";
@@ -139,6 +140,7 @@ function ComingSoonPage() {
           </a>
         </div>
       </header>
+      <ChristmasTrim cover />
 
       <section className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-16 text-center">
         <div className="w-full max-w-2xl lg:max-w-xl">
