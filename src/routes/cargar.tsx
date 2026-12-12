@@ -26,6 +26,11 @@ export const Route = createFileRoute("/cargar")({
   head: () => ({
     meta: [
       { title: "Cargar productos — Vera Deportes" },
+      { name: "description", content: "Carga interna de fotos y fichas de productos de Vera Deportes." },
+      { property: "og:title", content: "Cargar productos — Vera Deportes" },
+      { property: "og:description", content: "Carga interna de fotos y fichas de productos de Vera Deportes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),

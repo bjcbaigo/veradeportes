@@ -42,6 +42,11 @@ export const Route = createFileRoute("/producto/$slug")({
       return {
         meta: [
           { title: "Producto no disponible - Vera Deportes" },
+          { name: "description", content: "Este producto no está disponible en el catálogo de Vera Deportes." },
+          { property: "og:title", content: "Producto no disponible - Vera Deportes" },
+          { property: "og:description", content: "Este producto no está disponible en el catálogo de Vera Deportes." },
+          { property: "og:type", content: "website" },
+          { name: "twitter:card", content: "summary" },
           { name: "robots", content: "noindex" },
         ],
       };

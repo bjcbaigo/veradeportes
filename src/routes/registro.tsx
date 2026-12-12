@@ -56,6 +56,7 @@ export const Route = createFileRoute("/registro")({
       },
       { property: "og:url", content: "https://veradeportes.com/registro" },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [{ rel: "canonical", href: "https://veradeportes.com/registro" }],
   }),

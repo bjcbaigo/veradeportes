@@ -14,3 +14,4 @@
 - Link each panel record to its publication through the record ID stored in the last `Productos` column (`Ficha_ID`); publishing, Studio/Instagram links and definitive deletion resolve by it, and slug lookup keeps accepting SKU and publication ID so shared URLs survive renames.
 - Build cart lines only with `productToCartItem` in `src/lib/cart.ts`; a second builder splits the same size into two lines.
 - Keep seasonal ornaments in a shared, aria-hidden, pointer-events-none presentation component with global color tokens; decoration must never block storefront controls or modify catalog data.
+- Gate temporary home corner accents with the single switch in the shared seasonal component, independently of the existing logo hat; no site-wide administrator decoration setting exists, so avoid adding database or local-only controls.

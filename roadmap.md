@@ -1,5 +1,11 @@
 # Roadmap
 
+## Decoración temporal de portada
+- [x] Mantener el gorro existente; añadir rama con bayas, dos regalos y copos discretos mediante capas sin interacción.
+- [x] Un único interruptor interno para desactivar los nuevos adornos, sin cambios de datos ni panel.
+- [x] Verificar 320/390/768/1440px: gorro único, fotos y medidas intactas, sin solapamientos nuevos; indicador, Ofertas y ficha real funcionan; 8 pruebas y compilación OK; no publicado.
+- [ ] Corregir desbordamientos previos del sitio a 320/768px: fuera de este pedido limitado a decoración, pendiente autorización.
+
 ## Completado
 - [x] URL individual por producto: `/producto/<marca-modelo>--<id-estable>` (`src/lib/product-url.ts`, `src/routes/producto.$slug.tsx`).
 - [x] Ficha pública completa: galería, precio/oferta, talles, sellos, WhatsApp, compartir/copiar, metas OG + canonical, 404 amigable.

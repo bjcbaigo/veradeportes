@@ -12,6 +12,10 @@ export const Route = createFileRoute("/carrito")({
     meta: [
       { title: "Carrito - Vera Deportes" },
       { name: "description", content: "Resumen de compra Vera Deportes." },
+      { property: "og:title", content: "Carrito - Vera Deportes" },
+      { property: "og:description", content: "Resumen de compra Vera Deportes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CartPage,

@@ -41,7 +41,15 @@ import logoVera from "@/assets/logo-vera.png";
 
 export const Route = createFileRoute("/admin-cargas")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Product Studio — Vera Deportes" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Product Studio — Vera Deportes" },
+    { name: "description", content: "Panel interno de revisión y publicación de productos de Vera Deportes." },
+    { property: "og:title", content: "Product Studio — Vera Deportes" },
+    { property: "og:description", content: "Panel interno de revisión y publicación de productos de Vera Deportes." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: Page,
 });
 

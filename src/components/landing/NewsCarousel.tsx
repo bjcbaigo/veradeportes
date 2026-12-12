@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { ChristmasNewsSnow } from "@/components/landing/ChristmasTrim";
 import { isNewProduct, isOfferProduct, useProductsData } from "@/lib/product-data";
 import { productPath } from "@/lib/product-url";
 import type { Product } from "@/lib/products";
@@ -44,8 +45,9 @@ export function NewsCarousel() {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="w-full overflow-hidden rounded-2xl border border-ink-foreground/15 bg-ink/45 p-2 backdrop-blur-md"
+      className="relative w-full overflow-hidden rounded-2xl border border-ink-foreground/15 bg-ink/45 p-2 backdrop-blur-md"
     >
+      <ChristmasNewsSnow />
       <p className="mb-1.5 px-1 text-[10px] font-black uppercase tracking-wider text-primary sm:text-xs">
         Novedades · Ingresos · Ofertas
       </p>
