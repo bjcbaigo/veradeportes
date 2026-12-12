@@ -6,13 +6,11 @@ import { listSheetProducts, type SheetProduct } from "@/lib/sheet-products.funct
 import { matchesCategory, type CategoryKey } from "@/lib/category-filter";
 import { splitTags } from "@/lib/product-taxonomy";
 import { catalogPhotoDisplay } from "@/lib/catalog-photo-display";
+import { displayPrice } from "@/lib/money";
+import { isOffer } from "@/lib/offer-rule";
 
 
-const fmt = (raw: string) => {
-  const n = Number(String(raw).replace(/[^\d.-]/g, ""));
-  if (!Number.isFinite(n) || n <= 0) return raw || "";
-  return "$" + n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
-};
+const fmt = displayPrice;
 
 export function sheetToProduct(s: SheetProduct): Product {
   const parts = s.nombre.split(" ");
@@ -42,24 +40,21 @@ export function sheetToProduct(s: SheetProduct): Product {
     idealFor: ideal.length ? ideal.join(", ") : undefined,
     seals,
     sizes: splitTags(s.talles),
+    ...(s.ficha_id ? { fichaId: s.ficha_id } : {}),
   };
 }
 
 
-function priceNumber(raw?: string) {
-  return Number((raw || "").replace(/[^\d]/g, "")) || 0;
-}
-
 export function isOfferProduct(product: Product) {
-  // Es oferta si: tiene sello "Oferta", la categoría/nombre lo dice,
-  // o tiene precio anterior mayor al actual (descuento real).
-  const hasOfferSeal = (product.seals ?? []).some((s) => s.toLowerCase() === "oferta");
-  const hasRealDiscount = priceNumber(product.priceOld) > priceNumber(product.price) && priceNumber(product.price) > 0;
-  return (
-    hasOfferSeal ||
-    hasRealDiscount ||
-    matchesCategory(product.category, product.name, product.badge, "Ofertas")
-  );
+  // Regla compartida con Limpiar Ofertas del panel (src/lib/offer-rule.ts).
+  return isOffer({
+    category: product.category,
+    name: product.name,
+    badge: product.badge,
+    seals: product.seals,
+    price: product.price,
+    priceOld: product.priceOld,
+  });
 }
 
 export function useProductsData() {

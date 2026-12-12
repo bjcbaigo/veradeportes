@@ -1,3 +1,4 @@
+import { discountPercent } from "@/lib/money";
 import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ProductDetailDialog } from "@/components/landing/ProductDetailDialog";
@@ -34,15 +35,8 @@ function brandLogo(brand: string) {
   return BRAND_LOGOS.find(([key]) => b.includes(key))?.[1];
 }
 
-function priceNumber(raw?: string) {
-  return Number((raw || "").replace(/[^\d]/g, "")) || 0;
-}
-
 function discountPct(p: Product) {
-  const now = priceNumber(p.price);
-  const before = priceNumber(p.priceOld);
-  if (!now || !before || before <= now) return 0;
-  return Math.round(((before - now) / before) * 100);
+  return discountPercent(p.price, p.priceOld);
 }
 
 export function PromoCarousel() {

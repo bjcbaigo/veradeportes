@@ -19,6 +19,7 @@ import {
 import { waLink } from "@/lib/site";
 import { matchesCategory } from "@/lib/category-filter";
 import { productPath, productUrl } from "@/lib/product-url";
+import { discountPercent } from "@/lib/money";
 
 const SHOE_SIZES_DEFAULT = ["38", "39", "40", "41", "42", "43", "44"];
 
@@ -157,11 +158,11 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
 
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <p className="max-w-full whitespace-nowrap text-2xl font-black text-primary">{product.price}</p>
-              {product.priceOld && Number(product.priceOld.replace(/[^\d]/g, "")) > Number(product.price.replace(/[^\d]/g, "")) && (
+              {product.priceOld && discountPercent(product.price, product.priceOld) > 0 && (
                 <>
                   <p className="max-w-full whitespace-nowrap text-sm text-muted-foreground line-through">{product.priceOld}</p>
                   <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-black text-primary-foreground">
-                    -{Math.round((1 - Number(product.price.replace(/[^\d]/g, "")) / Number(product.priceOld.replace(/[^\d]/g, ""))) * 100)}%
+                    -{discountPercent(product.price, product.priceOld)}%
                   </span>
                 </>
               )}

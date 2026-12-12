@@ -21,6 +21,8 @@ export type ProductIdent = {
   name?: string;
   sku?: string;
   id?: string;
+  /** ID de la ficha interna del panel vinculada a esta publicación. */
+  fichaId?: string | undefined;
 };
 
 /** Identificador estable: SKU si existe; si no, ID interno. */
@@ -47,7 +49,7 @@ export function productUrl(p: ProductIdent): string {
  * Resuelve un slug contra el catálogo.
  * 1) Coincidencia exacta del slug completo.
  * 2) Coincidencia por id estable (parte después de "--") — sobrevive a renombres.
- * 3) Coincidencia directa por SKU o ID crudos.
+ * 3) Coincidencia directa por SKU o ID crudos, o por ficha del panel vinculada.
  * 4) Coincidencia por base legible (slug sin id) si es única.
  */
 export function findProductBySlug<T extends ProductIdent>(
@@ -70,6 +72,15 @@ export function findProductBySlug<T extends ProductIdent>(
         (p.id ?? "").toLowerCase() === idPart,
     );
     if (byRaw) return byRaw;
+    // Vínculo persistente: ID de la ficha del panel o ID de la publicación.
+    // Sobrevive a cambios de nombre y de SKU. Los enlaces viejos "sheet-<id>" también.
+    const legacyId = idPart.startsWith("sheet-") ? idPart.slice(6) : idPart;
+    const byLink = products.find(
+      (p) =>
+        (!!p.fichaId && slugify(p.fichaId) === idPart) ||
+        (!!p.id && (slugify(p.id) === idPart || slugify(p.id) === legacyId)),
+    );
+    if (byLink) return byLink;
   }
 
   const baseMatches = products.filter((p) => productSlug(p).split("--")[0] === target);

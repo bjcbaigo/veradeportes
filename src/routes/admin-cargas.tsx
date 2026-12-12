@@ -14,7 +14,9 @@ import {
   type Carga, type Producto,
 } from "@/lib/admin-cargas.functions";
 
-import { listSheetProducts, updateSheetProduct, bulkDeleteByCategories, type SheetProduct } from "@/lib/sheet-products.functions";
+import { listSheetProducts, updateSheetProduct, bulkDeleteByCategories, previewBulkDelete, type SheetProduct } from "@/lib/sheet-products.functions";
+import type { CleanupRow } from "@/lib/offer-rule";
+import { parseMoney, displayPrice } from "@/lib/money";
 import { listLeads, type Lead } from "@/lib/leads.functions";
 import { uploadImageAdmin } from "@/lib/uploads.functions";
 import { suggestProductMetadata } from "@/lib/product-studio-ai.functions";
@@ -1156,10 +1158,20 @@ function LinkFuente({ url }: { url: string }) {
   );
 }
 
-/** Enlace público estable del producto (misma URL que la ruta /producto/<slug>). */
-function EnlaceProducto({ marca, modelo, sku, id }: { marca: string; modelo: string; sku: string; id: string }) {
-  const url = productUrl({ brand: marca, name: modelo, sku, id });
-  const path = productPath({ brand: marca, name: modelo, sku, id });
+/** Enlace público estable: usa el ID de la ficha, vinculado a su publicación (no cambia con nombre ni SKU). */
+function EnlaceProducto({ marca, modelo, id }: { marca: string; modelo: string; id: string }) {
+  const url = productUrl({ brand: marca, name: modelo, id });
+  const path = productPath({ brand: marca, name: modelo, id });
+  const fetchLanding = useServerFn(listSheetProducts);
+  const pub = useQuery({ queryKey: ["sheet-products"], queryFn: () => fetchLanding(), ...QUERY_OPTS });
+  const linked = pub.data?.find((r) => r.ficha_id === id);
+  const estado = !pub.data
+    ? ""
+    : !linked
+      ? "Esta ficha todavía no tiene una publicación vinculada: el enlace funcionará cuando la publiques."
+      : linked.activo
+        ? `Vinculado a la publicación “${linked.nombre}”: el enlace sigue funcionando aunque cambies el nombre o el código.`
+        : `Vinculado a “${linked.nombre}”, que está oculta en la tienda: el enlace funcionará cuando la actives.`;
   return (
     <div className="col-span-full rounded-lg border border-neutral-200 bg-neutral-50 p-3">
       <p className="text-xs font-semibold text-neutral-700">Enlace del producto</p>
@@ -1188,9 +1200,9 @@ function EnlaceProducto({ marca, modelo, sku, id }: { marca: string; modelo: str
           <ExternalLink className="h-3.5 w-3.5" /> Abrir ficha
         </a>
       </div>
-      <p className="mt-2 text-[10px] text-neutral-400">
-        La ficha pública existe cuando el producto está activo en la planilla de la tienda.
-      </p>
+      {estado && (
+        <p className={`mt-2 text-[11px] ${linked?.activo ? "text-emerald-700" : "text-amber-700"}`}>{estado}</p>
+      )}
     </div>
   );
 }
@@ -1432,7 +1444,7 @@ function StudioEditor({ producto: p, onClose }: { producto: Producto; onClose: (
             <Inp label="Slug" v={v.slug} onC={x => setV(s => ({ ...s, slug: x }))} />
             <Inp label="SEO Título" v={v.seo_titulo} onC={x => setV(s => ({ ...s, seo_titulo: x }))} />
             <TA label="SEO Descripción" v={v.seo_descripcion} onC={x => setV(s => ({ ...s, seo_descripcion: x }))} span rows={2} />
-            <EnlaceProducto marca={v.marca} modelo={v.modelo} sku={v.sku} id={p.id} />
+            <EnlaceProducto marca={v.marca} modelo={v.modelo} id={p.id} />
             <Sel label="Estado publicación" v={v.estado} onC={x => setV(s => ({ ...s, estado: x as any }))} options={["APROBADO","PUBLICADO","DESCARTADO"]} />
           </EditorSection>
         </div>
@@ -1668,12 +1680,6 @@ function TA({ label, v, onC, span, rows = 3 }: { label: string; v: string; onC: 
     </label>
   );
 }
-function parseMoney(raw: string): number {
-  // Acepta "89000", "$89.000", "89.000" → 89000
-  const n = Number(String(raw).replace(/[^\d]/g, ""));
-  return Number.isFinite(n) ? n : 0;
-}
-
 // Precio anterior + % de descuento con cálculo automático en ambos sentidos.
 // El admin carga uno de los dos y el otro se completa solo.
 function OfertaFields({
@@ -1843,6 +1849,20 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
   const [talles, setTalles] = useState(producto.talles || "");
   const [busy, setBusy] = useState(false);
 
+  // Publicación ya vinculada a esta ficha: se actualiza en lugar de crear otra.
+  const fetchLanding = useServerFn(listSheetProducts);
+  const pubQ = useQuery({ queryKey: ["sheet-products"], queryFn: () => fetchLanding(), ...QUERY_OPTS });
+  const linked = pubQ.data?.find((r) => r.ficha_id === producto.id);
+  const linkedRow = linked?.rowIndex;
+  useEffect(() => {
+    if (!linked) return;
+    // Conserva los valores propios de la tienda (precio, rebaja, destacado) como punto de partida.
+    setPrecio((v) => v || linked.precio);
+    setPrecioAnterior((v) => v || linked.precio_anterior);
+    setDestacado(linked.destacado);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedRow]);
+
   const extraList = imagenesExtra.split("|").map((s) => s.trim()).filter(Boolean);
 
   async function save() {
@@ -1852,7 +1872,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
     }
     setBusy(true);
     try {
-      await publicar({ data: {
+      const res = await publicar({ data: {
         producto_rowIndex: producto.rowIndex,
         nombre, categoria, precio, descripcion, imagen_url: imagen, destacado,
         imagenes_extra: extraList.join("|"),
@@ -1861,7 +1881,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         precio_anterior: precioAnterior,
       }});
 
-      toast.success("Publicado en la landing");
+      toast.success(res.updated ? "Publicación actualizada en la tienda" : "Publicado en la landing");
       qc.invalidateQueries({ queryKey: ["productos"] });
       qc.invalidateQueries({ queryKey: ["sheet-products"] });
       onClose();
@@ -1872,8 +1892,12 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3" onClick={onClose}>
       <div onClick={e => e.stopPropagation()} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
-        <h2 className="text-base font-bold">Publicar en landing</h2>
-        <p className="text-xs text-neutral-500">Se agrega como fila activa en la pestaña <span className="font-mono">Productos</span>.</p>
+        <h2 className="text-base font-bold">{linked ? "Actualizar publicación" : "Publicar en landing"}</h2>
+        <p className="text-xs text-neutral-500">
+          {linked
+            ? `Esta ficha ya está publicada como “${linked.nombre}”. Se actualiza esa misma publicación y su enlace no cambia.`
+            : <>Se agrega como fila activa en la pestaña <span className="font-mono">Productos</span>.</>}
+        </p>
         <ReadinessChecklist
           r={evaluateReadiness(
             { url_imagen: imagen, categoria, modelo: producto.modelo, validacion_modelo: producto.validacion_modelo, precio, talles },
@@ -2018,6 +2042,76 @@ function AgendaView() {
 }
 
 
+/* ============ Limpieza con vista previa: solo se borra lo que se ve en la lista ============ */
+function CleanupDialog({ cats, label, onClose }: { cats: string[]; label: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const previewFn = useServerFn(previewBulkDelete);
+  const delFn = useServerFn(bulkDeleteByCategories);
+  const preview = useQuery({
+    queryKey: ["cleanup-preview", cats.join("|")],
+    queryFn: () => previewFn({ data: { categorias: cats } }),
+    staleTime: 0, gcTime: 0, refetchOnWindowFocus: false,
+  });
+  const rows: CleanupRow[] = preview.data?.rows ?? [];
+  const del = useMutation({
+    mutationFn: () => delFn({ data: {
+      categorias: cats,
+      rows: rows.map((r) => ({ rowIndex: r.rowIndex, id: r.id, nombre: r.nombre })),
+    }}),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["sheet-products"] });
+      toast.success(`${r.cleared} productos borrados de la tienda`);
+      onClose();
+    },
+    onError: (e) => { toast.error((e as Error).message); preview.refetch(); },
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Limpiar ${label}`}
+        className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white p-5 shadow-xl">
+        <h2 className="text-base font-bold">Limpiar {label}</h2>
+        <p className="mt-1 text-xs text-neutral-500">
+          Revisá la lista: se borran de la tienda exactamente estos productos y no se puede deshacer.
+        </p>
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-lg border border-neutral-200">
+          {preview.isLoading || preview.isFetching ? (
+            <div className="grid place-items-center py-10"><Loader2 className="h-5 w-5 animate-spin text-neutral-400" /></div>
+          ) : preview.isError ? (
+            <p className="p-4 text-sm text-red-700">No se pudo leer la tienda. Probá de nuevo.</p>
+          ) : rows.length === 0 ? (
+            <p className="p-4 text-sm text-neutral-600">No hay productos para borrar en “{label}”.</p>
+          ) : (
+            <ul className="divide-y divide-neutral-100">
+              {rows.map((r) => (
+                <li key={r.rowIndex} data-cleanup-row className="px-3 py-2">
+                  <p className="text-sm font-semibold text-neutral-900">
+                    {r.nombre || r.id}
+                    {!r.activo && <span className="ml-2 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-bold text-neutral-600">OCULTO</span>}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    {r.categoria} · {displayPrice(r.precio)} · <span className="text-red-700">{r.motivos.join(", ")}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button onClick={onClose} className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm hover:bg-neutral-50">Cancelar</button>
+          <button
+            onClick={() => del.mutate()}
+            disabled={rows.length === 0 || del.isPending || preview.isFetching}
+            className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+            {del.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            Borrar {rows.length} {rows.length === 1 ? "producto" : "productos"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ============ Landing (pestaña Productos del Sheet) ============ */
 function LandingView() {
   const qc = useQueryClient();
@@ -2041,33 +2135,24 @@ function LandingView() {
     onError: (e) => toast.error((e as Error).message),
   });
 
-  const delFn = useServerFn(bulkDeleteByCategories);
-  const delMut = useMutation({
-    mutationFn: (cats: string[]) => delFn({ data: { categorias: cats } }),
-    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["sheet-products"] }); toast.success(`${r?.cleared ?? 0} filas eliminadas`); },
-    onError: (e) => toast.error((e as Error).message),
-  });
-
-  const bulkDelete = (cats: string[], label: string) => {
-    if (!confirm(`¿Eliminar TODOS los productos de "${label}" del Sheet? Esta acción no se puede deshacer.`)) return;
-    delMut.mutate(cats);
-  };
+  const [cleanup, setCleanup] = useState<{ cats: string[]; label: string } | null>(null);
 
   return (
     <div>
+      {cleanup && <CleanupDialog cats={cleanup.cats} label={cleanup.label} onClose={() => setCleanup(null)} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button onClick={() => q.refetch()} className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs hover:bg-neutral-50">
           <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} /> Refrescar
         </button>
-        <button onClick={() => bulkDelete(["Zapatillas"], "Zapatillas")} disabled={delMut.isPending}
+        <button onClick={() => setCleanup({ cats: ["Zapatillas"], label: "Zapatillas" })}
           className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-2.5 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50">
           Limpiar Zapatillas
         </button>
-        <button onClick={() => bulkDelete(["Ofertas"], "Ofertas")} disabled={delMut.isPending}
+        <button onClick={() => setCleanup({ cats: ["Ofertas"], label: "Ofertas" })}
           className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-2.5 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50">
           Limpiar Ofertas
         </button>
-        <button onClick={() => bulkDelete(["Zapatillas", "Ofertas"], "Zapatillas + Ofertas")} disabled={delMut.isPending}
+        <button onClick={() => setCleanup({ cats: ["Zapatillas", "Ofertas"], label: "Zapatillas + Ofertas" })}
           className="inline-flex items-center gap-1.5 rounded-md border border-red-400 bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">
           Limpiar Zapatillas + Ofertas
         </button>

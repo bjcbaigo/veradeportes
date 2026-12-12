@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Product } from "@/lib/products";
+import { formatMoney, parseMoney } from "@/lib/money";
 
 export type CartItem = {
   id: string;
@@ -41,15 +42,18 @@ export function addCartItem(item: CartItem) {
   writeCart(items);
 }
 
-export function addToCart(product: Product, options: { size?: string; color?: string } = {}) {
-  if (typeof window === "undefined") return;
+/** Única construcción de una línea de carrito (alta directa y alta pendiente tras el registro). */
+export function productToCartItem(
+  product: Product,
+  options: { size?: string; color?: string } = {},
+): CartItem {
   const variantId = [
     options.size && `talle-${options.size}`,
     options.color && `color-${options.color}`,
   ]
     .filter(Boolean)
     .join("-");
-  addCartItem({
+  return {
     id: variantId ? `${product.id}:${variantId}` : product.id,
     productId: product.id,
     name: product.name,
@@ -60,7 +64,12 @@ export function addToCart(product: Product, options: { size?: string; color?: st
     qty: 1,
     size: options.size,
     color: options.color,
-  });
+  };
+}
+
+export function addToCart(product: Product, options: { size?: string; color?: string } = {}) {
+  if (typeof window === "undefined") return;
+  addCartItem(productToCartItem(product, options));
 }
 
 export function updateCartQty(id: string, qty: number) {
@@ -82,12 +91,10 @@ export function clearCart() {
 }
 
 export function parsePrice(price: string) {
-  return Number(price.replace(/[^\d.-]/g, "")) || 0;
+  return parseMoney(price);
 }
 
-export function formatPrice(value: number) {
-  return "$" + value.toLocaleString("es-AR", { maximumFractionDigits: 0 });
-}
+export const formatPrice = formatMoney;
 
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>([]);

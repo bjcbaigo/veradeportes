@@ -270,14 +270,14 @@ export function InstagramPublication({
           clickeables; el enlace se copia para bio, historias, WhatsApp o Ads. */}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2">
         <p className="min-w-0 break-all text-[11px] text-neutral-500">
-          {productUrl({ brand: producto.marca, name: producto.modelo, sku: producto.sku, id: producto.source_ref })}
+          {productUrl({ brand: producto.marca, name: producto.modelo, id: producto.source_ref })}
         </p>
         <button
           type="button"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(
-                productUrl({ brand: producto.marca, name: producto.modelo, sku: producto.sku, id: producto.source_ref }),
+                productUrl({ brand: producto.marca, name: producto.modelo, id: producto.source_ref }),
               );
               toast.success("Enlace del producto copiado.");
             } catch {

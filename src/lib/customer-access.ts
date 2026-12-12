@@ -1,4 +1,6 @@
-import type { CartItem } from "@/lib/cart";
+import { productToCartItem, type CartItem } from "@/lib/cart";
+
+export { productToCartItem };
 import type { Product } from "@/lib/products";
 
 const CUSTOMER_KEY = "vera-customer";
@@ -72,30 +74,6 @@ export function requireCustomerAccess(
   event.preventDefault();
   window.location.href = customerGateUrl(intent, returnTo);
   return false;
-}
-
-export function productToCartItem(
-  product: Product,
-  options: { size?: string; color?: string } = {},
-): CartItem {
-  const variantId = [
-    options.size && `talle-${options.size}`,
-    options.color && `color-${options.color}`,
-  ]
-    .filter(Boolean)
-    .join("-");
-  return {
-    id: variantId ? `${product.id}:${variantId}` : product.id,
-    productId: product.id,
-    name: product.name,
-    brand: product.brand,
-    category: product.category,
-    price: product.price,
-    image: product.image,
-    qty: 1,
-    size: options.size,
-    color: options.color,
-  };
 }
 
 function storePendingAction(pending: PendingAction) {

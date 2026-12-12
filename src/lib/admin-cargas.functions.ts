@@ -239,6 +239,9 @@ export const initAdminSheets = createServerFn({ method: "POST" })
     }
     if ((ph[6] ?? "") !== "Genero") await updateCell("Productos", "P1", "Genero");
     if ((ph[7] ?? "") !== "Precio_Anterior") await updateCell("Productos", "Q1", "Precio_Anterior");
+    // R = Ficha_ID: vínculo persistente con la ficha de PRODUCTOS_ADMIN.
+    const fichaHead = await readRange("Productos!R1:R1");
+    if ((fichaHead[0]?.[0] ?? "") !== "Ficha_ID") await updateCell("Productos", "R1", "Ficha_ID");
 
     return { ok: true, created: toCreate };
   });
@@ -455,15 +458,20 @@ export const deleteProductoDefinitivo = createServerFn({ method: "POST" })
     const sku = (row[20] ?? "").trim().toLowerCase();
     const nombre = `${marca} ${modelo}`.trim().toLowerCase();
 
-    // 2. Fila publicada en la Sheet pública (Productos): coincidencia por SKU o nombre.
+    // 2. Fila publicada en la Sheet pública (Productos): primero por vínculo (R = Ficha_ID).
+    //    Solo las filas sin vínculo usan la coincidencia histórica por SKU o nombre.
     const pubRanges: string[] = [];
-    const pub = await readRange("Productos!A1:Q1000");
+    invalidateReadCache("Productos");
+    const pub = await readRange("Productos!A1:R1000");
     for (let i = 1; i < pub.length; i++) {
       const r = pub[i] ?? [];
+      const rFicha = (r[17] ?? "").trim();
       const rSku = (r[9] ?? "").trim().toLowerCase();
       const rNombre = (r[1] ?? "").trim().toLowerCase();
-      const match = sku ? rSku === sku : rNombre !== "" && rNombre === nombre;
-      if (match) pubRanges.push(`Productos!A${i + 1}:Q${i + 1}`);
+      const match = rFicha
+        ? rFicha === data.id.trim()
+        : sku ? rSku === sku : rNombre !== "" && rNombre === nombre;
+      if (match) pubRanges.push(`Productos!A${i + 1}:R${i + 1}`);
     }
 
     // 3. Agenda del producto (evita registros huérfanos).
@@ -602,16 +610,37 @@ export const publicarEnLanding = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => PublicarInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as any);
-    const id = `L-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
-    // Productos A:Q — P = Genero, Q = Precio_Anterior ("" si no hay oferta).
-    await appendRow("Productos", "A:Q", [
-      id, data.nombre, data.categoria, data.precio, data.descripcion,
+    // ID de la ficha interna: se guarda en Productos!R para vincular ficha y publicación.
+    invalidateReadCache("PRODUCTOS_ADMIN");
+    const fichaCell = await readRange(`PRODUCTOS_ADMIN!A${data.producto_rowIndex}:A${data.producto_rowIndex}`);
+    const fichaId = (fichaCell[0]?.[0] ?? "").trim();
+    if (!fichaId) throw new Error("La ficha ya no existe. Refrescá el panel e intentá de nuevo.");
+
+    // B:R — P = Genero, Q = Precio_Anterior ("" si no hay oferta), R = Ficha_ID.
+    const valores = [
+      data.nombre, data.categoria, data.precio, data.descripcion,
       data.imagen_url, "TRUE", data.destacado ? "TRUE" : "FALSE",
       data.imagenes_extra, data.sku, data.marca, data.color,
       data.ideal_para, data.sellos, data.talles, data.genero, data.precio_anterior,
-    ]);
+      fichaId,
+    ];
+
+    // Si la ficha ya tiene publicación vinculada, se actualiza esa fila (mismo ID y mismo enlace).
+    invalidateReadCache("Productos");
+    const pub = await readRange("Productos!A1:R1000");
+    const linked = pub.findIndex(
+      (r, i) => i > 0 && (r[17] ?? "").trim() === fichaId && (r[0] ?? "").trim() !== "",
+    );
+    let id: string;
+    if (linked > 0) {
+      id = (pub[linked]?.[0] ?? "").trim();
+      await updateRange("Productos", `B${linked + 1}:R${linked + 1}`, [valores]);
+    } else {
+      id = `L-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+      await appendRow("Productos", "A:R", [id, ...valores]);
+    }
     await updateCell("PRODUCTOS_ADMIN", `N${data.producto_rowIndex}`, "PUBLICADO");
-    return { ok: true, id };
+    return { ok: true, id, updated: linked > 0 };
   });
 
 
@@ -635,7 +664,7 @@ export const resetAllSheets = createServerFn({ method: "POST" })
     await assertAdmin(context as any);
     await clearRows("CARGAS_USUARIOS", "N");
     await clearRows("PRODUCTOS_ADMIN", "AD");
-    await clearRows("Productos", "Q");
+    await clearRows("Productos", "R");
     return { ok: true };
   });
 

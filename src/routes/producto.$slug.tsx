@@ -23,6 +23,7 @@ import {
   productUrl,
 } from "@/lib/product-url";
 import { waLink } from "@/lib/site";
+import { discountPercent } from "@/lib/money";
 
 export const Route = createFileRoute("/producto/$slug")({
   loader: async ({ params, context }) => {
@@ -109,17 +110,8 @@ function ProductoPage() {
     product.images && product.images.length > 0 ? product.images : [product.image]
   ).filter(Boolean);
   const mainImage = gallery[Math.min(active, gallery.length - 1)];
-  const isOffer =
-    !!product.priceOld &&
-    Number(product.priceOld.replace(/[^\d]/g, "")) >
-      Number(product.price.replace(/[^\d]/g, ""));
-  const discount = isOffer
-    ? Math.round(
-        (1 -
-          Number(product.price.replace(/[^\d]/g, "")) /
-            Number(product.priceOld!.replace(/[^\d]/g, ""))) * 100,
-      )
-    : 0;
+  const discount = discountPercent(product.price, product.priceOld);
+  const isOffer = discount > 0;
   const purchaseHref = waLink(
     `Hola! Quiero comprar: ${product.name} (${product.price}). ${url}`,
   );

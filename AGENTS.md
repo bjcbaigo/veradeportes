@@ -8,3 +8,8 @@
 - Keep weekly offers driven by the shared offer filter and separate from featured/new product tabs; do not infer promotion expiry dates from the calendar.
 
 - Render legacy admin product photos through a source-keyed, bounded presentation cache using the shared safe background cleaner; preserve stored originals and fall back unchanged when cross-origin pixels are unavailable.
+
+- Parse, format and compare prices only through `src/lib/money.ts`; mixed ad-hoc parsers read the Argentine thousands dot differently in store and cart.
+- Decide "is an offer" only in `src/lib/offer-rule.ts`, used by the storefront and by the panel cleanup; cleanups delete only the rows confirmed in the server preview, so the list shown equals what is removed.
+- Link each panel record to its publication through the record ID stored in the last `Productos` column (`Ficha_ID`); publishing, Studio/Instagram links and definitive deletion resolve by it, and slug lookup keeps accepting SKU and publication ID so shared URLs survive renames.
+- Build cart lines only with `productToCartItem` in `src/lib/cart.ts`; a second builder splits the same size into two lines.

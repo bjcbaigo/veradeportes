@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { selectCleanupRows, type CleanupRow } from "@/lib/offer-rule";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 const SHEET_NAME = "Productos";
@@ -41,6 +42,7 @@ export type SheetProduct = {
   talles: string; // pipe-separated
   genero: string; // columna P
   precio_anterior: string; // precio tachado para ofertas (columna Q)
+  ficha_id: string; // ID de la ficha del panel vinculada (columna R)
   rowIndex: number; // 1-based sheet row (header = 1)
 };
 
@@ -60,7 +62,7 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
   async (): Promise<SheetProduct[]> => {
     const { lovableKey, sheetsKey, sheetId } = sheetEnv();
     const res = await fetchWithRetry(
-      `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:Q1000`,
+      `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:R1000`,
       { headers: gwHeaders(lovableKey, sheetsKey) },
     );
     if (!res.ok) {
@@ -92,6 +94,7 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
       talles: r[14] ?? "",
       genero: r[15] ?? "",
       precio_anterior: r[16] ?? "",
+      ficha_id: (r[17] ?? "").trim(),
       rowIndex,
     }));
 
@@ -161,8 +164,40 @@ export const updateSheetProduct = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const Categorias = z.array(z.string().min(1).max(60)).min(1).max(20);
+
+async function readProductosRows(): Promise<string[][]> {
+  const { lovableKey, sheetsKey, sheetId } = sheetEnv();
+  const res = await fetchWithRetry(
+    `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:R1000`,
+    { headers: gwHeaders(lovableKey, sheetsKey) },
+  );
+  if (!res.ok) throw new Error(`Sheets read [${res.status}]: ${await res.text()}`);
+  const json = (await res.json()) as { values?: string[][] };
+  return json.values ?? [];
+}
+
+/** Vista previa: qué filas borraría la limpieza (misma regla de ofertas que la tienda). No borra nada. */
+export const previewBulkDelete = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ categorias: Categorias }).parse(data))
+  .handler(async ({ data }): Promise<{ rows: CleanupRow[] }> => {
+    return { rows: selectCleanupRows(await readProductosRows(), data.categorias) };
+  });
+
 const BulkDelInput = z.object({
-  categorias: z.array(z.string().min(1)).min(1).max(20),
+  categorias: Categorias,
+  // Filas confirmadas en la vista previa: solo se borran estas.
+  rows: z
+    .array(
+      z.object({
+        rowIndex: z.number().int().min(2).max(1000),
+        id: z.string().max(120),
+        nombre: z.string().max(200),
+      }),
+    )
+    .min(1)
+    .max(999),
 });
 
 export const bulkDeleteByCategories = createServerFn({ method: "POST" })
@@ -170,26 +205,18 @@ export const bulkDeleteByCategories = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => BulkDelInput.parse(data))
   .handler(async ({ data }) => {
     const { lovableKey, sheetsKey, sheetId } = sheetEnv();
-    // Read all products
-    const res = await fetchWithRetry(
-      `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:Q1000`,
-      { headers: gwHeaders(lovableKey, sheetsKey) },
+    // Releer y validar: cada fila confirmada debe seguir siendo la misma y seguir calificando.
+    const current = new Map(
+      selectCleanupRows(await readProductosRows(), data.categorias).map((r) => [r.rowIndex, r]),
     );
-    if (!res.ok) throw new Error(`Sheets read [${res.status}]: ${await res.text()}`);
-    const json = (await res.json()) as { values?: string[][] };
-    const rows = json.values ?? [];
-    const wanted = new Set(data.categorias.map((c) => c.toLowerCase().trim()));
     const ranges: string[] = [];
-    for (let i = 1; i < rows.length; i++) {
-      const cat = (rows[i][2] ?? "").toLowerCase().trim();
-      const badge = (rows[i][7] ?? "").toLowerCase(); // destacado column, not used
-      const nameLower = (rows[i][1] ?? "").toLowerCase();
-      const isOferta = wanted.has("ofertas") && (cat.includes("oferta") || nameLower.includes("oferta"));
-      if (wanted.has(cat) || isOferta) {
-        ranges.push(`${SHEET_NAME}!A${i + 1}:Q${i + 1}`);
+    for (const row of data.rows) {
+      const now = current.get(row.rowIndex);
+      if (!now || now.id !== row.id.trim() || now.nombre !== row.nombre.trim()) {
+        throw new Error("La planilla cambió desde la vista previa. Volvé a abrir la limpieza y revisá la lista.");
       }
+      ranges.push(`${SHEET_NAME}!A${row.rowIndex}:R${row.rowIndex}`);
     }
-    if (ranges.length === 0) return { ok: true, cleared: 0 };
     const clearRes = await fetchWithRetry(
       `${GATEWAY}/spreadsheets/${sheetId}/values:batchClear`,
       {

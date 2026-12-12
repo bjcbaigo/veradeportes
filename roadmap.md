@@ -26,3 +26,9 @@
 - [x] Unificar cajas y miniaturas en blanco y limpiar fondos claros uniformes en copias de presentación.
 - [x] Panel autenticado y 8 pruebas verificadas; se generaron copias blancas para fotos compatibles.
 - [ ] Completar verificación de todas las fotos antiguas: algunas descargas de Google fallan o no permiten leer sus píxeles.
+
+## Vínculo, limpieza y precios
+- [x] Vincular ficha del panel con su publicación (columna Ficha_ID); 30 fichas vinculadas; enlaces del panel y enlaces viejos verificados.
+- [x] Limpiar con vista previa y regla de ofertas compartida con la tienda; verificado en el panel sin borrar.
+- [x] Un solo intérprete de precios; carrito y WhatsApp verificados con $89.000.
+- [ ] Ficha «FILA Progress Lite» figura publicada pero no tiene producto en la tienda; la publicación oculta duplicada «ADIDAS Park St 2.0» quedó sin ficha. Espera decisión del dueño.
