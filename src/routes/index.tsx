@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Instagram, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SplashScreen } from "@/components/SplashScreen";
-import { ChristmasTrim } from "@/components/landing/ChristmasTrim";
+import { ChristmasTree, SantaHat } from "@/components/landing/ChristmasTrim";
 import { PrivateAccess } from "@/components/PrivateAccess";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import logoAsset from "@/assets/logo-vera.png.asset.json";
@@ -89,8 +89,9 @@ function ComingSoonPage() {
 
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 pt-6 sm:pt-8">
         <a href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <span className="rounded-lg dark:bg-white dark:p-1.5">
+          <span className="christmas-logo rounded-lg dark:bg-white dark:p-1.5">
             <img src={logo} alt="Vera Deportes" className="block h-14 w-auto sm:h-16" />
+            <SantaHat />
           </span>
           <span className="font-display text-lg font-extrabold leading-none tracking-tight sm:text-2xl">
             VERA <span className="text-[#FF4B00]">DEPORTES</span>
@@ -140,7 +141,6 @@ function ComingSoonPage() {
           </a>
         </div>
       </header>
-      <ChristmasTrim cover />
 
       <section className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-16 text-center">
         <div className="w-full max-w-2xl lg:max-w-xl">
@@ -163,6 +163,7 @@ function ComingSoonPage() {
       </section>
 
       <footer className="relative z-10 flex flex-col items-center gap-3 pb-6 text-center text-xs text-neutral-400 dark:text-neutral-500">
+        <ChristmasTree />
         <PrivateAccess />
         <span>(c) {new Date().getFullYear()} Vera Deportes</span>
       </footer>

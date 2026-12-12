@@ -1,7 +1,7 @@
 import { Facebook, Instagram, Menu, ShoppingCart, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "@/components/landing/HeaderSearch";
-import { ChristmasTrim } from "@/components/landing/ChristmasTrim";
+import { SantaHat } from "@/components/landing/ChristmasTrim";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import logoEmblem from "@/assets/logo-vera-emblema-final.png.asset.json";
 import { useCart } from "@/lib/cart";
@@ -61,6 +61,7 @@ export function Header() {
           <Menu className="h-5 w-5" strokeWidth={2.25} />
         </button>
         <a href="/tienda" className="mx-auto flex min-w-0 items-center justify-center gap-1.5 md:mx-0 md:justify-self-start md:gap-3">
+          <span className="christmas-logo">
           <img
             src={logoEmblem.url}
             alt=""
@@ -68,6 +69,8 @@ export function Header() {
             width={630}
             height={305}
           />
+          <SantaHat />
+          </span>
           <span className="inline origin-left scale-x-[1.12] whitespace-nowrap font-display text-[15px] font-black leading-none text-foreground md:text-[24px]">
             <span className="text-primary">VERA</span> <span className="text-foreground">DEPORTES</span>
           </span>
@@ -111,7 +114,6 @@ export function Header() {
       <div className="px-3 pb-2 lg:hidden">
         <HeaderSearch />
       </div>
-      <ChristmasTrim />
 
       {open && (
         <div

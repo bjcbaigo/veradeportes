@@ -1,6 +1,7 @@
 import { ExternalLink, MapPin, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { SITE } from "@/lib/site";
+import { ChristmasTree } from "@/components/landing/ChristmasTrim";
 
 const BASE_QUERY = "Corrientes+1635,+Vera,+Santa+Fe";
 const MIN_Z = 13;
@@ -35,6 +36,7 @@ export function StoreLocation() {
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
+            <ChristmasTree />
           </div>
           <div className="relative hidden flex-1 overflow-hidden rounded-lg border border-border bg-card shadow-[0_2px_8px_rgba(7,27,59,0.08)] sm:block">
             <iframe
