@@ -15,3 +15,4 @@
 - Build cart lines only with `productToCartItem` in `src/lib/cart.ts`; a second builder splits the same size into two lines.
 - Keep seasonal ornaments in a shared, aria-hidden, pointer-events-none presentation component with global color tokens; decoration must never block storefront controls or modify catalog data.
 - Gate temporary home corner accents with the single switch in the shared seasonal component, independently of the existing logo hat; no site-wide administrator decoration setting exists, so avoid adding database or local-only controls.
+- Use a CDN-hosted, alpha-transparent photographic tree in the shared seasonal component; keep the logo hat unchanged and drawn corner accents disabled to respect the realistic-decoration preference.

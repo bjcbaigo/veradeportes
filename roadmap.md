@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Decoración temporal de portada
+- [x] Árbol fotográfico con alfa transparente junto a ubicación y al pie de portada; dibujos de esquinas desactivados, gorro intacto. Verificado a 393/1280px y compilación OK; sin publicar.
 - [x] Mantener el gorro existente; añadir rama con bayas, dos regalos y copos discretos mediante capas sin interacción.
 - [x] Un único interruptor interno para desactivar los nuevos adornos, sin cambios de datos ni panel.
 - [x] Verificar 320/390/768/1440px: gorro único, fotos y medidas intactas, sin solapamientos nuevos; indicador, Ofertas y ficha real funcionan; 8 pruebas y compilación OK; no publicado.

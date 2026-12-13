@@ -193,15 +193,15 @@
 .christmas-logo { position: relative; display: inline-block; flex-shrink: 0; }
 .christmas-hat, .christmas-tree { pointer-events: none; user-select: none; }
 .christmas-hat { position: absolute; width: 34px; height: 26px; top: -7px; left: 6px; transform: rotate(-14deg); }
-.christmas-tree { display: inline-block; flex-shrink: 0; width: 36px; height: 49px; }
-.christmas-hat svg, .christmas-tree svg { display: block; width: 100%; height: 100%; }
+.christmas-tree { display: inline-block; flex-shrink: 0; width: 38px; height: 73px; }
+.christmas-hat svg, .christmas-tree img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .christmas-pine { color: var(--christmas-pine); }
 .christmas-berry { color: var(--christmas-berry); }
 .christmas-snow { color: var(--christmas-snow); }
 .christmas-thread { color: var(--christmas-thread); }
 @media (min-width: 768px) {
   .christmas-hat { width: 46px; height: 35px; top: -7px; left: 16px; }
-  .christmas-tree { width: 42px; height: 57px; }
+  .christmas-tree { width: 44px; height: 84px; }
 }
 
 /* Fixed corner overlays: no layout, product-image, or interaction changes. */
