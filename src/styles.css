@@ -194,7 +194,7 @@
 .christmas-hat, .christmas-tree { pointer-events: none; user-select: none; }
 .christmas-hat { position: absolute; width: 34px; height: 26px; top: -7px; left: 6px; transform: rotate(-14deg); }
 .christmas-tree { display: inline-block; flex-shrink: 0; width: 38px; height: 73px; }
-.christmas-hat svg, .christmas-tree img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.christmas-hat img, .christmas-tree img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .christmas-pine { color: var(--christmas-pine); }
 .christmas-berry { color: var(--christmas-berry); }
 .christmas-snow { color: var(--christmas-snow); }

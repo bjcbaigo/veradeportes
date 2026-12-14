@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Decoración temporal de portada
+- [x] Gorro y regalos reemplazados por imágenes fotográficas con alfa transparente real, sin dorados; verificados a 320/1280px, sin bloquear controles, compilación OK y sin publicar.
 - [x] Árbol fotográfico con alfa transparente junto a ubicación y al pie de portada; dibujos de esquinas desactivados, gorro intacto. Verificado a 393/1280px y compilación OK; sin publicar.
 - [x] Mantener el gorro existente; añadir rama con bayas, dos regalos y copos discretos mediante capas sin interacción.
 - [x] Un único interruptor interno para desactivar los nuevos adornos, sin cambios de datos ni panel.
