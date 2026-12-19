@@ -1,5 +1,9 @@
 # Roadmap
 
+## Búsqueda y compartir en Product Studio
+- [x] Buscador de fichas y cargas pendientes, incluidas las archivadas; verificado con Adidas Questar 4 en escritorio y móvil.
+- [x] Mensaje editable para WhatsApp con precio publicado, talles y enlace estable; copiado y apertura preparada verificados sin envío automático.
+
 ## Decoración temporal de portada
 - [x] Gorro y regalos reemplazados por imágenes fotográficas con alfa transparente real, sin dorados; verificados a 320/1280px, sin bloquear controles, compilación OK y sin publicar.
 - [x] Árbol fotográfico con alfa transparente junto a ubicación y al pie de portada; dibujos de esquinas desactivados, gorro intacto. Verificado a 393/1280px y compilación OK; sin publicar.

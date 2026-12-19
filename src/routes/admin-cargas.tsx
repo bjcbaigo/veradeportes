@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, RefreshCw, CheckCircle2, XCircle, Edit3, Settings, Image as ImageIcon, Calendar, LogOut, Globe, ShoppingBag, Star, Camera, ExternalLink, Copy, Share2, Users, Layers, AlertTriangle, Archive, RotateCcw, Sparkles, Check, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw, CheckCircle2, XCircle, Edit3, Settings, Image as ImageIcon, Calendar, LogOut, Globe, ShoppingBag, Star, Camera, ExternalLink, Copy, Share2, Search, Users, Layers, AlertTriangle, Archive, RotateCcw, Sparkles, Check, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,12 +35,17 @@ import { AiContentStudio } from "@/components/studio/AiContentStudio";
 import { PanelProductPhoto } from "@/components/studio/PanelProductPhoto";
 import { ImageWorkbench } from "@/components/studio/ImageWorkbench";
 import { InstagramPublication } from "@/components/studio/InstagramPublication";
+import { WhatsAppShareDialog } from "@/components/studio/WhatsAppShareDialog";
+import { matchesStudioSearch } from "@/lib/studio-search";
 import logoVera from "@/assets/logo-vera.png";
 
 
 
 export const Route = createFileRoute("/admin-cargas")({
   ssr: false,
+  validateSearch: (search): { q?: string } => ({
+    q: typeof search["q"] === "string" ? search["q"] : undefined,
+  }),
   head: () => ({ meta: [
     { title: "Product Studio — Vera Deportes" },
     { name: "description", content: "Panel interno de revisión y publicación de productos de Vera Deportes." },
@@ -559,6 +564,9 @@ function StudioView() {
   const updEstado = useServerFn(updateCargaEstado);
   const [filter, setFilter] = useState<StudioFilter>("todos");
   const [editingCarga, setEditingCarga] = useState<Carga[] | null>(null);
+  const { q: search = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const searching = search.trim().length > 0;
 
   const qCargas = useQuery({ queryKey: ["cargas"], queryFn: () => fetchCargas(), ...QUERY_OPTS });
   const qProductos = useQuery({ queryKey: ["productos"], queryFn: () => fetchProductos(), ...QUERY_OPTS });
@@ -592,6 +600,44 @@ function StudioView() {
   const publicados = productos.filter((p) => p.estado === "PUBLICADO");
   const conProblemas = productos.filter((p) => p.estado !== "DESCARTADO" && productoTieneProblema(p));
 
+  const productosBusqueda = useMemo(() => searching
+    ? productos.filter((p) => matchesStudioSearch(search, [
+      p.marca, p.modelo, p.sku, p.categoria, p.subcategoria, p.color,
+      p.talles, p.sellos, p.descripcion, p.estado, p.id,
+    ]))
+    : [], [productos, searching, search]);
+  const cargasBusqueda = useMemo(() => searching
+    ? cargaGroups.filter((group) => {
+      const estado = group.items[0]?.estado ?? "";
+      if (estado !== "PENDIENTE" && estado !== "EN_REVISION" && estado !== "ANALIZADO") return false;
+      return matchesStudioSearch(search, group.items.flatMap((c) => [
+        c.marca, c.modelo, c.categoria, c.color, c.talles, c.sellos,
+        c.comentario, c.usuario, c.estado, c.id,
+      ]));
+    })
+    : [], [cargaGroups, searching, search]);
+  const resultadosBusqueda = productosBusqueda.length + cargasBusqueda.length;
+
+  function updateSearch(value: string) {
+    if (value.trim()) setFilter("todos");
+    void navigate({
+      to: ".",
+      search: (prev) => {
+        const next = { ...prev };
+        if (value) next.q = value;
+        else delete next.q;
+        return next;
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  }
+
+  function selectFilter(value: StudioFilter) {
+    setFilter(value);
+    if (searching) updateSearch("");
+  }
+
   // Dashboard compacto: se calcula de los datasets ya cacheados (sin lecturas extra).
   const dashboard: { key: StudioFilter; label: string; count: number; tone: string }[] = [
     { key: "pendientes", label: "Pendientes", count: gruposPendientes.length, tone: "text-amber-700" },
@@ -618,18 +664,45 @@ function StudioView() {
   const showProblemas = filter === "problemas";
 
   const isLoading = qCargas.isLoading || qProductos.isLoading;
-  const vacio =
-    !isLoading &&
-    (showCargasPend ? gruposPendientes.length : 0) +
-      (showCargasRev ? gruposRevision.length : 0) +
-      (showProblemas ? conProblemas.length : (showAprobados ? aprobados.length : 0) + (showPublicados ? publicados.length : 0)) === 0;
+  const vacio = searching
+    ? !isLoading && resultadosBusqueda === 0
+    : !isLoading &&
+      (showCargasPend ? gruposPendientes.length : 0) +
+        (showCargasRev ? gruposRevision.length : 0) +
+        (showProblemas ? conProblemas.length : (showAprobados ? aprobados.length : 0) + (showPublicados ? publicados.length : 0)) === 0;
 
   return (
     <div className="space-y-4">
+      <div className="rounded-xl border border-[#DDE3EA] bg-white p-3">
+        <div className="flex gap-2">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Buscar productos cargados</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => updateSearch(event.target.value)}
+              placeholder="Buscar por marca, modelo, SKU, categoría, color o talle"
+              className="h-11 w-full rounded-lg border border-neutral-300 bg-white pl-9 pr-3 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            />
+          </label>
+          {searching && (
+            <button type="button" onClick={() => updateSearch("")} className="min-h-[44px] shrink-0 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-600 hover:bg-neutral-50">
+              Limpiar
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-neutral-500">
+          {searching
+            ? `${resultadosBusqueda} resultado${resultadosBusqueda === 1 ? "" : "s"} en fichas y cargas pendientes; incluye fichas archivadas.`
+            : "Buscá en todas las fichas y en las cargas pendientes, incluidas las archivadas."}
+        </p>
+      </div>
+
       {/* Dashboard compacto */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {dashboard.map((d) => (
-          <button key={d.key} onClick={() => setFilter(d.key)}
+          <button key={d.key} onClick={() => selectFilter(d.key)}
             className={`rounded-xl border bg-white px-3 py-2.5 text-left transition hover:shadow-sm ${
               filter === d.key ? "border-primary ring-1 ring-primary/30" : "border-neutral-200"
             }`}>
@@ -647,7 +720,7 @@ function StudioView() {
         </button>
         <div className="flex flex-wrap gap-1">
           {STUDIO_FILTERS.map((f) => (
-            <button key={f.key} onClick={() => setFilter(f.key)}
+            <button key={f.key} onClick={() => selectFilter(f.key)}
               className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
                 filter === f.key ? "border-orange-500 bg-orange-50 text-orange-700" : "border-neutral-300 bg-white text-neutral-600 hover:bg-neutral-50"
               }`}>{f.label}</button>
@@ -659,7 +732,22 @@ function StudioView() {
         <Centered><Loader2 className="h-5 w-5 animate-spin text-neutral-400" /></Centered>
       ) : vacio ? (
         <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 py-12 text-center text-sm text-neutral-500">
-          Nada por aquí con este filtro.
+          {searching ? `No encontramos “${search.trim()}” en las cargas.` : "Nada por aquí con este filtro."}
+        </div>
+      ) : searching ? (
+        <div className="space-y-6">
+          {productosBusqueda.length > 0 && (
+            <StudioSection title={`Fichas encontradas (${productosBusqueda.length})`} tone="text-vd-navy">
+              {productosBusqueda.map((p) => <StudioCard key={p.id} producto={p} />)}
+            </StudioSection>
+          )}
+          {cargasBusqueda.length > 0 && (
+            <StudioSection title={`Cargas pendientes encontradas (${cargasBusqueda.length})`} tone="text-amber-700">
+              {cargasBusqueda.map((group) => (
+                <CargaCard key={group.key} items={group.items} onEdit={() => setEditingCarga(group.items)} onDescartar={() => descartarGrupo(group.items)} />
+              ))}
+            </StudioSection>
+          )}
         </div>
       ) : (
         <div className="space-y-6">
@@ -767,6 +855,7 @@ function StudioCard({ producto: p }: { producto: Producto }) {
   const [scheduling, setScheduling] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [viewingTexts, setViewingTexts] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const mut = useMutation({
     mutationFn: (v: { rowIndex: number; estado: "APROBADO"|"PUBLICADO"|"DESCARTADO" }) => upd({ data: v }),
@@ -839,6 +928,12 @@ function StudioCard({ producto: p }: { producto: Producto }) {
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-2 text-[13px] font-semibold text-white hover:bg-neutral-800">
             <Edit3 className="h-3 w-3" /> Ver / Editar
           </button>
+          {!archivado && (
+            <button onClick={() => setSharing(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-[#DDE3EA] bg-white px-3 py-2 text-[13px] font-semibold text-neutral-700 hover:bg-neutral-50">
+              <Share2 className="h-3 w-3" /> Compartir
+            </button>
+          )}
           {p.estado === "APROBADO" && (
             <>
               <button onClick={() => setPublishing(true)}
@@ -881,6 +976,7 @@ function StudioCard({ producto: p }: { producto: Producto }) {
       {scheduling && <ScheduleDialog producto={p} onClose={() => setScheduling(false)} agendar={(v) => agendar({ data: v })} />}
       {publishing && <PublishDialog producto={p} onClose={() => setPublishing(false)} />}
       {viewingTexts && <TextsDialog producto={p} onClose={() => setViewingTexts(false)} />}
+      {sharing && <WhatsAppShareDialog producto={p} onClose={() => setSharing(false)} />}
       {deleting && <DeleteProductoDialog producto={p} onClose={() => setDeleting(false)} />}
     </div>
   );
