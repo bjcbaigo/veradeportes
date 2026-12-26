@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { checkPublicStockR1 } from "@/lib/stock-r1.functions";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Truck, ShieldCheck, RefreshCcw, Target, ListChecks, Link2, Check } from "lucide-react";
@@ -43,6 +45,8 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
   const [selectedSize, setSelectedSize] = useState("");
   const [actionError, setActionError] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
+  const checkStock=useServerFn(checkPublicStockR1);
+  const [checking,setChecking]=useState(false);
 
 
   useEffect(() => {
@@ -54,7 +58,8 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
   if (!product) return null;
 
   const isShoe = matchesCategory(product.category, product.name, product.badge, "Zapatillas");
-  const shoeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : SHOE_SIZES_DEFAULT;
+  const shoeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : product.stockManaged ? [] : SHOE_SIZES_DEFAULT;
+  const needsSize = isShoe || (product.stockManaged && shoeSizes.some(s=>s!=="Único"));
   const mainImage = gallery[active] || product.image;
   const selectedVariantText = selectedSize ? `Talle ${selectedSize}` : "";
   const purchaseHref = waLink(
@@ -71,7 +76,7 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
     setOrigin({ x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)) });
   };
   function ensureRequiredSelection() {
-    if (isShoe && !selectedSize) {
+    if (needsSize && !selectedSize) {
       setActionError("Elegí un talle para continuar.");
       return false;
     }
@@ -79,9 +84,16 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
     return true;
   }
 
-  function handleAddToCart(event: React.MouseEvent<HTMLButtonElement>) {
+  async function available(){
+    if(!product || checking)return false;
+    setChecking(true);
+    try{ const r=await checkStock({data:[{id:product.id,size:selectedSize||undefined,quantity:1}]}); if(!r.ok)setActionError(r.message);return r.ok;}catch{setActionError("No se pudo verificar el stock. Reintentá.");return false;}finally{setChecking(false);}
+  }
+  async function handleAddToCart(event: React.MouseEvent<HTMLButtonElement>) {
     if (!product) return;
     if (!ensureRequiredSelection()) return;
+    event.preventDefault();
+    if(!await available())return;
     if (!isCustomerRegistered()) {
       storePendingAddToCart(product, { size: selectedSize || undefined });
       requireCustomerAccess(event, "agregar-carrito", "/carrito");
@@ -99,6 +111,11 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
     requireCustomerAccess(event, "whatsapp", href);
   }
 
+  async function buy(event:React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if(!ensureRequiredSelection() || !await available())return;
+    window.location.assign(purchaseHref);
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl overflow-hidden p-0 max-h-[90vh] overflow-y-auto rounded-[18px]">
@@ -245,7 +262,7 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
             </div>
 
 
-            {isShoe && (
+            {needsSize && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold">Talles disponibles</p>
@@ -307,13 +324,14 @@ export function ProductDetailDialog({ product, open, onOpenChange }: Props) {
               <button
                 type="button"
                 onClick={handleAddToCart}
+                disabled={checking}
                 className="inline-flex h-12 items-center justify-center rounded-xl bg-primary text-sm font-black text-primary-foreground transition hover:bg-primary/90"
               >
                 Agregar al carrito
               </button>
               <a
                 href={purchaseHref}
-                onClick={(e) => handleCustomerLink(e, purchaseHref)}
+                onClick={buy}
                 target="_blank"
                 rel="noopener"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-sm font-bold text-ink-foreground transition hover:bg-ink/90"

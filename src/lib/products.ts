@@ -15,6 +15,7 @@ export type Product = {
   features?: string;
   seals?: string[];
   sizes?: string[];
+  stockManaged?: boolean;
   /** ID de la ficha del panel vinculada (para enlaces estables). */
   fichaId?: string;
 };

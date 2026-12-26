@@ -1,3 +1,5 @@
+import { StockGrid, StockR1Dialog } from "@/components/studio/StockR1";
+import { stockSizes, validateInitial, validPrice, type Counts } from "@/lib/stock-r1";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1952,18 +1954,22 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
   const [sellos, setSellos] = useState(producto.sellos || "");
   const [talles, setTalles] = useState(producto.talles || "");
   const [busy, setBusy] = useState(false);
+  const [counts,setCounts] = useState<Counts>({});
 
   // Publicación ya vinculada a esta ficha: se actualiza en lugar de crear otra.
   const fetchLanding = useServerFn(listSheetProducts);
   const pubQ = useQuery({ queryKey: ["sheet-products"], queryFn: () => fetchLanding(), ...QUERY_OPTS });
   const linked = pubQ.data?.find((r) => r.ficha_id === producto.id);
   const linkedRow = linked?.rowIndex;
+  const managed = Boolean(linked?.estado_stock && linked.estado_stock !== "sin_relevar");
+  const canPublish = (()=>{try{ if (!validPrice(precio)) return false; if(managed) return linked?.estado_stock === "disponible"; validateInitial(categoria,talles,Object.fromEntries(Object.entries(counts).filter(([k])=>stockSizes(categoria,talles).includes(k)))); return true;}catch{return false;}})();
   useEffect(() => {
     if (!linked) return;
     // Conserva los valores propios de la tienda (precio, rebaja, destacado) como punto de partida.
     setPrecio((v) => v || linked.precio);
     setPrecioAnterior((v) => v || linked.precio_anterior);
     setDestacado(linked.destacado);
+    if(linked.talles) setTalles(linked.talles);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedRow]);
 
@@ -1974,6 +1980,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
       toast.error("Nombre, categoría, precio e imagen son obligatorios");
       return;
     }
+    if(!canPublish) {toast.error("Completá precio y stock o revisá la publicación pausada.");return;}
     setBusy(true);
     try {
       const res = await publicar({ data: {
@@ -1983,6 +1990,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         sku, marca, color, ideal_para: idealPara, sellos, talles,
         genero,
         precio_anterior: precioAnterior,
+        stock: managed ? undefined : Object.fromEntries(Object.entries(counts).filter(([k])=>stockSizes(categoria,talles).includes(k))),
       }});
 
       toast.success(res.updated ? "Publicación actualizada en la tienda" : "Publicado en la landing");
@@ -2004,7 +2012,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         </p>
         <ReadinessChecklist
           r={evaluateReadiness(
-            { url_imagen: imagen, categoria, modelo: producto.modelo, validacion_modelo: producto.validacion_modelo, precio, talles },
+            { url_imagen: imagen, categoria, modelo: producto.modelo, validacion_modelo: producto.validacion_modelo, precio, talles, stockReady: canPublish },
             "publicacion",
           )}
           titulo="Chequeo previo a publicar"
@@ -2036,7 +2044,11 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         </div>
         <TagPicker label="Ideal para" options={IDEAL_PARA_OPTIONS} value={idealPara} onC={setIdealPara} />
         <TagPicker label="Sellos" options={SELLOS_OPTIONS} value={sellos} onC={setSellos} />
-        <TallesPicker value={talles} onC={setTalles} />
+        {!managed && <>
+          <TallesPicker value={talles} onC={setTalles} />
+          <StockGrid category={categoria} talles={talles} counts={counts} setCounts={setCounts}/>
+        </>}
+        {managed && <p className="text-xs text-neutral-600">Stock ya gestionado: se conserva. Para registrar ventas o reponer, usá Stock en la pestaña Landing.</p>}
 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={destacado} onChange={e => setDestacado(e.target.checked)} />
@@ -2044,7 +2056,7 @@ function PublishDialog({ producto, onClose }: { producto: Producto; onClose: () 
         </label>
         <div className="flex justify-end gap-2 pt-2">
           <button onClick={onClose} className="rounded-md border border-neutral-300 px-3 py-2 text-sm">Cancelar</button>
-          <button onClick={save} disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60">
+          <button onClick={save} disabled={busy || !canPublish || pubQ.isLoading || pubQ.isError} className="inline-flex items-center gap-2 rounded-md bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Publicar
           </button>
         </div>
@@ -2223,10 +2235,11 @@ function LandingView() {
   const updLanding = useServerFn(updateSheetProduct);
   const q = useQuery({ queryKey: ["sheet-products"], queryFn: () => fetchLanding(), ...QUERY_OPTS });
   const [editing, setEditing] = useState<SheetProduct | null>(null);
+  const [stockEditing,setStockEditing] = useState<SheetProduct|null>(null);
 
   const mut = useMutation({
     mutationFn: (v: SheetProduct) => updLanding({ data: {
-      rowIndex: v.rowIndex, nombre: v.nombre, categoria: v.categoria, precio: v.precio,
+      id: v.id, rowIndex: v.rowIndex, nombre: v.nombre, categoria: v.categoria, precio: v.precio,
       descripcion: v.descripcion, imagen_url: v.imagen_url, activo: v.activo, destacado: v.destacado,
       imagenes_extra: v.imagenes_extra ?? "",
       sku: v.sku ?? "", marca: v.marca ?? "", color: v.color ?? "",
@@ -2275,7 +2288,7 @@ function LandingView() {
                 <div className="space-y-1.5 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${p.activo ? "bg-emerald-100 text-emerald-800" : "bg-neutral-200 text-neutral-600"}`}>
-                      {p.activo ? "ACTIVO" : "OCULTO"}
+                      {p.estado_stock === "agotado" ? "AGOTADO" : p.estado_stock === "pausado" ? "PAUSADO" : p.estado_stock === "error" ? "STOCK NO VERIFICABLE" : p.activo ? "ACTIVO" : "OCULTO"}
                     </span>
                     {p.destacado && <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-100 px-2 py-0.5 text-[12px] font-bold text-orange-700"><Star className="h-3 w-3 fill-orange-500" />DESTACADO</span>}
                     {parseMoney(p.precio_anterior) > parseMoney(p.precio) && parseMoney(p.precio) > 0 && (
@@ -2286,15 +2299,17 @@ function LandingView() {
                   </div>
                   <p className="text-sm font-semibold text-neutral-900">{p.nombre}</p>
                   <p className="text-xs text-neutral-500">{p.categoria} · <span className="font-semibold text-neutral-700">{p.precio}</span></p>
+                  {p.estado_stock==="sin_relevar" && <p className="text-amber-700 text-xs font-bold">Stock pendiente de relevamiento</p>}
                   <div className="flex flex-wrap gap-1.5 pt-2">
+                    <button onClick={()=>setStockEditing(p)} className="rounded border border-orange-300 bg-orange-50 text-orange-700 px-3 py-2 text-sm font-bold">Stock</button>
                     <button onClick={() => setEditing(p)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-orange-500 px-3 py-2 text-[13px] font-semibold text-white hover:bg-orange-600">
                       <Edit3 className="h-3 w-3" /> Editar
                     </button>
-                    <button onClick={() => mut.mutate({ ...p, activo: !p.activo })}
+                    <button onClick={() => p.activo ? mut.mutate({ ...p, activo: false }) : setStockEditing(p)}
                       className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-[12px] hover:bg-neutral-50">
                       {p.activo ? "Ocultar" : "Activar"}
                     </button>
-                    <button onClick={() => mut.mutate({ ...p, destacado: !p.destacado })}
+                    <button onClick={() => mut.mutate({ ...p, activo:p.activo_configurado??p.activo, destacado: !p.destacado })}
                       className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-[12px] hover:bg-neutral-50">
                       {p.destacado ? "Quitar destacado" : "Destacar"}
                     </button>
@@ -2304,6 +2319,7 @@ function LandingView() {
             ))}
           </div>
         )}
+      {stockEditing && <StockR1Dialog product={stockEditing} onClose={()=>setStockEditing(null)}/>}
       {editing && <LandingEditor producto={editing} onClose={() => setEditing(null)} onSave={(v) => { mut.mutate(v); setEditing(null); }} />}
     </div>
   );
@@ -2355,7 +2371,7 @@ function ImagePicker({ label, value, onChange }: { label: string; value: string;
 }
 
 function LandingEditor({ producto, onClose, onSave }: { producto: SheetProduct; onClose: () => void; onSave: (v: SheetProduct) => void }) {
-  const [v, setV] = useState<SheetProduct>(producto);
+  const [v, setV] = useState<SheetProduct>({...producto,activo:producto.activo_configurado??producto.activo});
   const extraList = (v.imagenes_extra || "").split("|").filter(Boolean);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3" onClick={onClose}>

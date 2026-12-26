@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { applyInventoryVisibility, validPrice, type Inventory } from "./stock-r1";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { selectCleanupRows, type CleanupRow } from "@/lib/offer-rule";
 
@@ -43,6 +44,9 @@ export type SheetProduct = {
   genero: string; // columna P
   precio_anterior: string; // precio tachado para ofertas (columna Q)
   ficha_id: string; // ID de la ficha del panel vinculada (columna R)
+  estado_stock?: "sin_relevar" | "agotado" | "pausado" | "disponible" | "error";
+  talles_disponibles?: string;
+  activo_configurado?: boolean;
   rowIndex: number; // 1-based sheet row (header = 1)
 };
 
@@ -62,7 +66,7 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
   async (): Promise<SheetProduct[]> => {
     const { lovableKey, sheetsKey, sheetId } = sheetEnv();
     const res = await fetchWithRetry(
-      `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:R1000`,
+      `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:S1000`,
       { headers: gwHeaders(lovableKey, sheetsKey) },
     );
     if (!res.ok) {
@@ -73,6 +77,13 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
     const rows = json.values ?? [];
     if (rows.length < 2) return [];
     // Filtrar filas basura (sin ID ni nombre) para no ensuciar panel ni landing
+    let inventories = new Map<string, Inventory>();
+    // No convertir inventario desconocido en stock cero de registros históricos.
+    // Un producto gestionado R1 falla cerrado si no podemos verificarlo.
+    try {
+      const { inventoryFor } = await import("./stock-r1.server");
+      inventories = await inventoryFor(rows.slice(1).map(r => r[0]).filter(Boolean));
+    } catch { /* modo degradado: los productos R1 no se ofrecen */ }
     return rows.slice(1)
       .map((r, i) => ({ r, rowIndex: i + 2 }))
       .filter(({ r }) => (r[0] ?? "").trim() !== "" || (r[1] ?? "").trim() !== "")
@@ -83,7 +94,8 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
       precio: r[3] ?? "",
       descripcion: r[4] ?? "",
       imagen_url: r[5] ?? "",
-      activo: (r[6] ?? "").toUpperCase() === "TRUE",
+      activo_configurado: (r[6] ?? "").toUpperCase() === "TRUE",
+      ...applyInventoryVisibility((r[6] ?? "").toUpperCase() === "TRUE", r[18] === "R1", inventories.get(r[0]), r[14] ?? ""),
       destacado: (r[7] ?? "").toUpperCase() === "TRUE",
       imagenes_extra: r[8] ?? "",
       sku: r[9] ?? "",
@@ -102,6 +114,7 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
 );
 
 const UpdateInput = z.object({
+  id: z.string().min(1).max(160),
   rowIndex: z.number().int().min(2).max(1001),
   nombre: z.string().min(1).max(200),
   categoria: z.string().min(1).max(100),
@@ -124,8 +137,20 @@ const UpdateInput = z.object({
 export const updateSheetProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => UpdateInput.parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { data: admin, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (error || !admin) throw new Error("No autorizado");
     const { lovableKey, sheetsKey, sheetId } = sheetEnv();
+    const currentResponse = await fetchWithRetry(`${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A${data.rowIndex}:S${data.rowIndex}`, {headers: gwHeaders(lovableKey,sheetsKey)});
+    if (!currentResponse.ok) throw new Error("No se pudo verificar el producto.");
+    const current = ((await currentResponse.json()) as {values?:string[][]}).values?.[0];
+    if (!current?.[0] || current[0] !== data.id) throw new Error("La fila cambió. Refrescá el panel.");
+    // Una ficha activa histórica puede corregir sus datos; una activación nueva no elude el stock.
+    if (data.activo && (current[6] ?? "").toUpperCase() !== "TRUE") {
+      const { ensurePublishInventory } = await import("./stock-r1.server");
+      await ensurePublishInventory({id:current[0],actor:context.userId,category:data.categoria,talles:data.talles,price:data.precio,managed:true});
+    }
+    if (data.activo && !validPrice(data.precio)) throw new Error("El precio debe ser válido.");
     const range = `${SHEET_NAME}!B${data.rowIndex}:Q${data.rowIndex}`;
     const body = {
       range,
@@ -169,7 +194,7 @@ const Categorias = z.array(z.string().min(1).max(60)).min(1).max(20);
 async function readProductosRows(): Promise<string[][]> {
   const { lovableKey, sheetsKey, sheetId } = sheetEnv();
   const res = await fetchWithRetry(
-    `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:R1000`,
+    `${GATEWAY}/spreadsheets/${sheetId}/values/${SHEET_NAME}!A1:S1000`,
     { headers: gwHeaders(lovableKey, sheetsKey) },
   );
   if (!res.ok) throw new Error(`Sheets read [${res.status}]: ${await res.text()}`);
@@ -215,7 +240,7 @@ export const bulkDeleteByCategories = createServerFn({ method: "POST" })
       if (!now || now.id !== row.id.trim() || now.nombre !== row.nombre.trim()) {
         throw new Error("La planilla cambió desde la vista previa. Volvé a abrir la limpieza y revisá la lista.");
       }
-      ranges.push(`${SHEET_NAME}!A${row.rowIndex}:R${row.rowIndex}`);
+      ranges.push(`${SHEET_NAME}!A${row.rowIndex}:S${row.rowIndex}`);
     }
     const clearRes = await fetchWithRetry(
       `${GATEWAY}/spreadsheets/${sheetId}/values:batchClear`,

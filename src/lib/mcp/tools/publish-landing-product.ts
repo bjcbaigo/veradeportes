@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { appendRow, assertAdmin } from "../helpers";
+import { stockCountsSchema } from "../../stock-r1";
+import { appendRow, assertAdmin, updateCell } from "../helpers";
 
 export default defineTool({
   name: "publish_landing_product",
@@ -14,6 +15,8 @@ export default defineTool({
     descripcion: z.string().max(2000).optional(),
     imagen_url: z.string().min(1).max(500),
     activo: z.boolean().optional().describe("Default true"),
+    talles: z.string().default(""),
+    stock: stockCountsSchema,
     destacado: z.boolean().optional().describe("Default false"),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -23,7 +26,10 @@ export default defineTool({
     const id = `L-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const activo = input.activo ?? true;
     const destacado = input.destacado ?? false;
-    await appendRow("Productos", "A:H", [
+    const {ensurePublishInventory} = await import("../../stock-r1.server");
+    await ensurePublishInventory({id,actor:ctx.getUserId()!,category:input.categoria,talles:input.talles,price:input.precio,counts:input.stock});
+    await updateCell("Productos","S1","Control_Stock");
+    await appendRow("Productos", "A:S", [
       id,
       input.nombre,
       input.categoria,
@@ -32,6 +38,7 @@ export default defineTool({
       input.imagen_url,
       activo ? "TRUE" : "FALSE",
       destacado ? "TRUE" : "FALSE",
+      "", "", "", "", "", "", input.talles, "", "", "", "R1",
     ]);
     return {
       content: [{ type: "text", text: `Producto publicado con id ${id}` }],

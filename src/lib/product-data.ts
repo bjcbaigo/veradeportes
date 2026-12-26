@@ -39,7 +39,8 @@ export function sheetToProduct(s: SheetProduct): Product {
     description: s.descripcion,
     idealFor: ideal.length ? ideal.join(", ") : undefined,
     seals,
-    sizes: splitTags(s.talles),
+    sizes: splitTags(s.talles_disponibles ?? s.talles),
+    stockManaged: !!s.estado_stock && s.estado_stock !== "sin_relevar",
     ...(s.ficha_id ? { fichaId: s.ficha_id } : {}),
   };
 }
@@ -66,7 +67,9 @@ export function useProductsData() {
   } = useQuery({
     queryKey: ["sheet-products"],
     queryFn: () => fetchSheet(),
-    staleTime: 5 * 60_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const products = useMemo<Product[]>(() => {

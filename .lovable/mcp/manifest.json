@@ -189,13 +189,28 @@
             "destacado": {
               "description": "Default false",
               "type": "boolean"
+            },
+            "talles": {
+              "type": "string",
+              "description": "Talles separados por |. Para artículos sin talle, Único."
+            },
+            "stock": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "minProperties": 1,
+              "description": "Cantidades reales por talle; al menos una unidad disponible."
             }
           },
           "required": [
             "nombre",
             "categoria",
             "precio",
-            "imagen_url"
+            "imagen_url",
+            "stock"
           ]
         },
         "outputSchema": null

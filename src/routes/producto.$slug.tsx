@@ -1,4 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { checkPublicStockR1 } from "@/lib/stock-r1.functions";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -27,10 +29,10 @@ import { discountPercent } from "@/lib/money";
 
 export const Route = createFileRoute("/producto/$slug")({
   loader: async ({ params, context }) => {
-    const rows = await context.queryClient.ensureQueryData({
+    const rows = await context.queryClient.fetchQuery({
       queryKey: ["sheet-products"],
       queryFn: () => listSheetProducts(),
-      staleTime: 5 * 60_000,
+      staleTime: 0,
     });
     const catalogo = rows.filter((r) => r.activo && r.nombre).map(sheetToProduct);
     const product = findProductBySlug(catalogo, params.slug);
@@ -110,6 +112,10 @@ function ProductoPage() {
   const { product } = Route.useLoaderData();
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [selectedSize,setSelectedSize]=useState("");
+  const [checking,setChecking]=useState(false);
+  const [stockError,setStockError]=useState("");
+  const checkStock=useServerFn(checkPublicStockR1);
   const url = productUrl(product);
   const gallery = (
     product.images && product.images.length > 0 ? product.images : [product.image]
@@ -118,8 +124,15 @@ function ProductoPage() {
   const discount = discountPercent(product.price, product.priceOld);
   const isOffer = discount > 0;
   const purchaseHref = waLink(
-    `Hola! Quiero comprar: ${product.name} (${product.price}). ${url}`,
+    `Hola! Quiero comprar: ${product.name}${selectedSize ? " - Talle "+selectedSize : ""} (${product.price}). ${url}`,
   );
+
+  async function buy(e:React.MouseEvent<HTMLAnchorElement>){
+    e.preventDefault();if(checking)return;
+    if(product.stockManaged&&(product.sizes??[]).some(s=>s!=="Único")&&!selectedSize){setStockError("Elegí un talle para continuar.");return;}
+    setChecking(true);setStockError("");
+    try{const r=await checkStock({data:[{id:product.id,size:selectedSize||undefined,quantity:1}]});if(!r.ok){setStockError(r.message);return;}window.location.assign(purchaseHref);}catch{setStockError("No se pudo verificar el stock. Reintentá.");}finally{setChecking(false);}
+  }
 
   async function copyLink() {
     try {
@@ -252,12 +265,7 @@ function ProductoPage() {
             {product.seals && product.seals.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {product.seals.map((s) => (
-                  <span
-                    key={s}
-                    className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                  >
-                    {s}
-                  </span>
+                  <button type="button" key={s} aria-pressed={selectedSize===s} onClick={()=>{setSelectedSize(s);setStockError("");}} className={`inline-flex items-center rounded-full border px-2 py-1 text-sm font-semibold ${selectedSize===s?"bg-primary text-white":"border-primary/30 bg-primary/10 text-primary"}`}>{s}</button>
                 ))}
               </div>
             )}
@@ -275,8 +283,10 @@ function ProductoPage() {
             </div>
 
             <div className="mt-1 flex flex-col gap-2">
+              {stockError&&<p role="alert" className="text-sm font-bold text-red-700">{stockError}</p>}
               <a
                 href={purchaseHref}
+                onClick={buy} aria-disabled={checking}
                 target="_blank"
                 rel="noopener"
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-black text-primary-foreground transition hover:bg-primary/90"

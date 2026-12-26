@@ -24,7 +24,7 @@ export default defineTool({
     const check = await assertAdmin(ctx);
     if (!check.ok) return { content: [{ type: "text", text: check.message }], isError: true };
 
-    const rows = await readRange(`Productos!A${input.rowIndex}:H${input.rowIndex}`);
+    const rows = await readRange(`Productos!A${input.rowIndex}:S${input.rowIndex}`);
     const cur = rows[0] ?? [];
     if (!cur[0]) {
       return {
@@ -42,6 +42,10 @@ export default defineTool({
     const destacado =
       input.destacado ?? (cur[7] ?? "").toUpperCase() === "TRUE";
 
+    if (activo && (cur[6] ?? "").toUpperCase() !== "TRUE") {
+      const {ensurePublishInventory} = await import("../../stock-r1.server");
+      await ensurePublishInventory({id:cur[0],actor:ctx.getUserId()!,category:categoria,talles:cur[14]??"",price:precio,managed:true});
+    }
     await updateRow("Productos", `B${input.rowIndex}:H${input.rowIndex}`, [
       nombre,
       categoria,

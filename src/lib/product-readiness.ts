@@ -1,3 +1,4 @@
+import { stockSizes, validPrice } from "./stock-r1";
 // Criterio derivado de "listo para publicar".
 // 100% función pura: NO escribe datos, NO agrega columnas, NO toca Sheets.
 // Evalúa la ficha tal como existe hoy en PRODUCTOS_ADMIN.
@@ -28,6 +29,7 @@ export interface ReadinessInput {
   /** Solo se evalúan en el diálogo de publicación. */
   precio?: string;
   talles?: string;
+  stockReady?: boolean;
 }
 
 function has(v?: string): boolean {
@@ -66,9 +68,9 @@ export function evaluateReadiness(
 
   if (scope === "publicacion") {
     items.push(
-      { key: "precio", label: "Precio", ok: has(p.precio), critico: true },
-      // Histórico: muchas fichas no tienen talles cargados → advertencia, no bloqueo.
-      { key: "talles", label: "Talles", ok: has(p.talles), critico: false },
+      { key: "precio", label: "Precio válido", ok: validPrice(p.precio??""), critico: true },
+      { key: "talles", label: "Talles / variante", ok: stockSizes(p.categoria??"",p.talles??"").length>0, critico: true },
+      { key: "stock", label: "Stock disponible verificado", ok: p.stockReady === true, critico: true },
     );
   }
 

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { stockCountsSchema } from "./stock-r1";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
@@ -94,13 +95,13 @@ async function readRange(range: string): Promise<string[][]> {
 }
 
 
-async function appendRow(sheetName: string, cols: string, values: (string | number)[]) {
+async function appendRow(sheetName: string, cols: string, values: (string | number)[], retry = true) {
   const { lovableKey, sheetsKey, sheetId } = env();
   // Anclar a A1: con rangos anchos (A:T) la API detecta mal la "tabla" cuando
   // el encabezado tiene menos columnas que los datos y anexa la fila corrida a la derecha.
   void cols;
   const range = `${sheetName}!A1`;
-  const res = await fetchWithRetry(
+  const res = await (retry ? fetchWithRetry : fetch)(
     `${GATEWAY}/spreadsheets/${sheetId}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
     {
       method: "POST",
@@ -462,7 +463,7 @@ export const deleteProductoDefinitivo = createServerFn({ method: "POST" })
     //    Solo las filas sin vínculo usan la coincidencia histórica por SKU o nombre.
     const pubRanges: string[] = [];
     invalidateReadCache("Productos");
-    const pub = await readRange("Productos!A1:R1000");
+    const pub = await readRange("Productos!A1:S1000");
     for (let i = 1; i < pub.length; i++) {
       const r = pub[i] ?? [];
       const rFicha = (r[17] ?? "").trim();
@@ -471,7 +472,7 @@ export const deleteProductoDefinitivo = createServerFn({ method: "POST" })
       const match = rFicha
         ? rFicha === data.id.trim()
         : sku ? rSku === sku : rNombre !== "" && rNombre === nombre;
-      if (match) pubRanges.push(`Productos!A${i + 1}:R${i + 1}`);
+      if (match) pubRanges.push(`Productos!A${i + 1}:S${i + 1}`);
     }
 
     // 3. Agenda del producto (evita registros huérfanos).
@@ -587,6 +588,7 @@ export const listAgenda = createServerFn({ method: "GET" })
 
 /* ============ Publicar en landing (pestaña Productos) ============ */
 const PublicarInput = z.object({
+  stock: stockCountsSchema.optional(),
   producto_rowIndex: z.number().int().min(2).max(2000),
   nombre: z.string().min(1).max(200),
   categoria: z.string().min(1).max(100),
@@ -612,7 +614,8 @@ export const publicarEnLanding = createServerFn({ method: "POST" })
     await assertAdmin(context as any);
     // ID de la ficha interna: se guarda en Productos!R para vincular ficha y publicación.
     invalidateReadCache("PRODUCTOS_ADMIN");
-    const fichaCell = await readRange(`PRODUCTOS_ADMIN!A${data.producto_rowIndex}:A${data.producto_rowIndex}`);
+    const { readRange: freshRange } = await import("./mcp/helpers");
+    const fichaCell = await freshRange(`PRODUCTOS_ADMIN!A${data.producto_rowIndex}:A${data.producto_rowIndex}`);
     const fichaId = (fichaCell[0]?.[0] ?? "").trim();
     if (!fichaId) throw new Error("La ficha ya no existe. Refrescá el panel e intentá de nuevo.");
 
@@ -627,17 +630,21 @@ export const publicarEnLanding = createServerFn({ method: "POST" })
 
     // Si la ficha ya tiene publicación vinculada, se actualiza esa fila (mismo ID y mismo enlace).
     invalidateReadCache("Productos");
-    const pub = await readRange("Productos!A1:R1000");
+    const pub = await freshRange("Productos!A1:S1000");
+    if (!pub[0]?.[0]) throw new Error("No se pudo verificar la hoja Productos.");
     const linked = pub.findIndex(
       (r, i) => i > 0 && (r[17] ?? "").trim() === fichaId && (r[0] ?? "").trim() !== "",
     );
-    let id: string;
+    const id = linked > 0 ? (pub[linked]?.[0] ?? "").trim() : `L-${fichaId}`;
+    // Comprobar antes de tocar la validación, la publicación o la hoja.
+    const { ensurePublishInventory } = await import("./stock-r1.server");
+    await ensurePublishInventory({ id, actor: context.userId, category: data.categoria,
+      talles: data.talles, price: data.precio, counts: data.stock, managed: linked > 0 && pub[linked]?.[18] === "R1" });
+    await updateCell("Productos", "S1", "Control_Stock");
     if (linked > 0) {
-      id = (pub[linked]?.[0] ?? "").trim();
-      await updateRange("Productos", `B${linked + 1}:R${linked + 1}`, [valores]);
+      await updateRange("Productos", `B${linked + 1}:S${linked + 1}`, [[...valores, "R1"]]);
     } else {
-      id = `L-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
-      await appendRow("Productos", "A:R", [id, ...valores]);
+      await appendRow("Productos", "A:S", [id, ...valores, "R1"], false);
     }
     await updateCell("PRODUCTOS_ADMIN", `N${data.producto_rowIndex}`, "PUBLICADO");
     return { ok: true, id, updated: linked > 0 };
@@ -664,7 +671,7 @@ export const resetAllSheets = createServerFn({ method: "POST" })
     await assertAdmin(context as any);
     await clearRows("CARGAS_USUARIOS", "N");
     await clearRows("PRODUCTOS_ADMIN", "AD");
-    await clearRows("Productos", "R");
+    await clearRows("Productos", "S");
     return { ok: true };
   });
 

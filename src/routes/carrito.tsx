@@ -1,10 +1,12 @@
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { checkPublicStockR1 } from "@/lib/stock-r1.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { BottomNav } from "@/components/landing/BottomNav";
 import { Header } from "@/components/landing/Header";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { clearCart, formatPrice, removeFromCart, updateCartQty, useCart } from "@/lib/cart";
-import { requireCustomerAccess } from "@/lib/customer-access";
 import { waLink } from "@/lib/site";
 
 export const Route = createFileRoute("/carrito")({
@@ -23,6 +25,9 @@ export const Route = createFileRoute("/carrito")({
 
 function CartPage() {
   const { items, subtotal } = useCart();
+  const checkStock=useServerFn(checkPublicStockR1);
+  const [checking,setChecking]=useState(false);
+  const [stockError,setStockError]=useState("");
   const itemVariantText = (item: { size?: string; color?: string }) =>
     [item.size && `Talle ${item.size}`, item.color && `Color ${item.color}`]
       .filter(Boolean)
@@ -39,6 +44,12 @@ function CartPage() {
   ].join("\n");
   const checkoutHref = waLink(message);
 
+  async function checkout(event:React.MouseEvent<HTMLAnchorElement>){
+    event.preventDefault();
+    if(checking)return;
+    setChecking(true);setStockError("");
+    try{const r=await checkStock({data:items.map(i=>({id:i.productId??i.id,size:i.size,quantity:i.qty}))});if(!r.ok){setStockError(r.message);return;}window.location.assign(checkoutHref);}catch{setStockError("No se pudo verificar el stock. Reintentá.");}finally{setChecking(false);}
+  }
   return (
     <div id="top" className="min-h-screen bg-page pb-20 text-foreground font-sans">
       <Header />
@@ -125,9 +136,10 @@ function CartPage() {
                 <span>Total</span>
                 <span className="shrink-0 whitespace-nowrap">{formatPrice(subtotal)}</span>
               </div>
+              {stockError&&<p role="alert" className="text-sm font-bold text-red-700 mt-2">{stockError}</p>}
               <a
                 href={checkoutHref}
-                onClick={(e) => requireCustomerAccess(e, "checkout", checkoutHref)}
+                onClick={checkout} aria-disabled={checking}
                 target="_blank"
                 rel="noopener"
                 className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-extrabold uppercase text-primary-foreground"
