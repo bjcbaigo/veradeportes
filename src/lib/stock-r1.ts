@@ -7,6 +7,10 @@ export const stockCountsSchema = z.record(z.string().trim().min(1).max(24), z.nu
 );
 export type Counts = Record<string, number>;
 export type Inventory = { product_id: string; counts: Counts; paused: boolean };
+// Una ficha marcada para iniciar un relevamiento nunca vuelve a ofrecerse como histórica
+// si falla la base de inventario después de escribir la marca.
+export const STOCK_PENDING_MARKER = "R1-PENDIENTE";
+export const isStockManagedMarker = (marker: string | undefined) => marker === "R1" || marker === STOCK_PENDING_MARKER;
 export const stockTotal = (counts: Counts) => Object.values(counts).reduce((a,b) => a+b, 0);
 export function stockSizes(category: string, talles: string) {
   const sizes = Array.from(new Set(splitTags(talles)));

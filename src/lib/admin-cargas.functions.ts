@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { stockCountsSchema } from "./stock-r1";
+import { stockCountsSchema, isStockManagedMarker, STOCK_PENDING_MARKER } from "./stock-r1";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
@@ -639,7 +639,11 @@ export const publicarEnLanding = createServerFn({ method: "POST" })
     // Comprobar antes de tocar la validación, la publicación o la hoja.
     const { ensurePublishInventory } = await import("./stock-r1.server");
     await ensurePublishInventory({ id, actor: context.userId, category: data.categoria,
-      talles: data.talles, price: data.precio, counts: data.stock, managed: linked > 0 && pub[linked]?.[18] === "R1" });
+      talles: data.talles, price: data.precio, counts: data.stock, managed: linked > 0 && pub[linked]?.[18] === "R1",
+      beforeInit: linked > 0 && !isStockManagedMarker(pub[linked]?.[18]) ? async()=>{
+        await updateCell("Productos","S1","Control_Stock");
+        await updateCell("Productos",`S${linked+1}`,STOCK_PENDING_MARKER);
+      } : undefined });
     await updateCell("Productos", "S1", "Control_Stock");
     if (linked > 0) {
       await updateRange("Productos", `B${linked + 1}:S${linked + 1}`, [[...valores, "R1"]]);

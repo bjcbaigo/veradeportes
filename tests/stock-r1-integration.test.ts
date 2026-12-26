@@ -29,7 +29,7 @@ run("R1 integrated lifecycle, validation, permissions, catalog and recovery", as
   };
   const original = structuredClone(sheets.Productos.slice(1));
   const writes: {method:string,range:string}[] = [];
-  let sheetFailure = false, stockFailure = false, checks=0, outsideCalls=0;
+  let sheetFailure = false, failUpdateRange = "", failUpdateValue = "", stockFailure = false, failCommand = false, checks=0, outsideCalls=0;
   const eq=(value:any,expected:any)=>{expect(value).toEqual(expected);checks++};
   const reject=async (fn:()=>Promise<any>, pattern?:RegExp)=>{await expect(fn()).rejects.toThrow(pattern);checks++};
   const json=(body:any,status=200)=>Response.json(body,{status});
@@ -69,8 +69,9 @@ run("R1 integrated lifecycle, validation, permissions, catalog and recovery", as
         writes.push({method:"append",range});return json({updates:{updatedRows:values.length}});
       }
       if(request.method==="PUT"){
-        const {tab,r1,c1}=parseRange(range);
         const {values}=await request.json() as any;
+        if(range===failUpdateRange && (!failUpdateValue || values[0][0]===failUpdateValue)){failUpdateRange="";failUpdateValue="";return json({error:"simulated cell write rejection"},400);}
+        const {tab,r1,c1}=parseRange(range);
         for(let i=0;i<values.length;i++){
           while(tab.length<=r1+i)tab.push([]);
           for(let j=0;j<values[i].length;j++)tab[r1+i][c1+j]=String(values[i][j]??"");
@@ -89,6 +90,7 @@ run("R1 integrated lifecycle, validation, permissions, catalog and recovery", as
       if(stockFailure)return json({message:"fixture database unavailable",code:"PGRST116"},400);
       try {
         if(endpoint==="rpc/vd_stock_command_r1") {
+          if(failCommand){failCommand=false;return json({message:"fixture command unavailable",code:"PGRST116"},400);}
           const p=await request.json() as any;
           const {rows}=await db.query("select public.vd_stock_command_r1($1,$2,$3,$4,$5,$6,$7) as r",
           [p.p_id,p.p_request,p.p_actor,p.p_action,p.p_counts===null?null:JSON.stringify(p.p_counts),p.p_size,p.p_quantity]);
@@ -132,6 +134,7 @@ run("R1 integrated lifecycle, validation, permissions, catalog and recovery", as
         };return builder;
       },
       createMiddleware:()=>({server:(_fn:any)=>({fixtureAuth:true})}),
+      useServerFn:(fn:any)=>(args:any)=>fn({...args,context:adminCtx}),
     }));
     const adminCtx={userId:adminId,supabase:createClient("https://supabase-r1.invalid","fixture-public",{global:{headers:{Authorization:"Bearer "+adminToken}},auth:{persistSession:false,autoRefreshToken:false}})};
     const viewerCtx={userId:otherId,supabase:createClient("https://supabase-r1.invalid","fixture-public",{global:{headers:{Authorization:"Bearer "+viewerToken}},auth:{persistSession:false,autoRefreshToken:false}})};
@@ -250,10 +253,109 @@ run("R1 integrated lifecycle, validation, permissions, catalog and recovery", as
     await reject(async()=>update({context:viewerCtx,data:{...(await row("OLD-B")),activo:true}}),/No autorizado/);
     eq((await row("OLD-B")).activo,true);
     // Historic real count can explicitly pause entire product, never infer zero before it.
-    await move("OLD-A","init",{counts:{"40":0,"41":0}});
+    // Fail after the actual database transaction, before either of the sheet synchronizations.
+    // Optional real React mounting, using a DOM fixture and the same application handlers.
+    // Start with the saved request (as after a reload) and wait for history from PostgreSQL.
+    const retryMovement=async(id:string,movement:any)=>{
+      if(!process.env.DOM_MODULE)return move(id,movement.action,movement);
+      const {Window}=await import(process.env.DOM_MODULE);
+      const win=new Window({url:"https://fixture.invalid/admin-cargas"});
+      const restore=new Map<string,PropertyDescriptor|undefined>();
+      for(const [name,value] of Object.entries({window:win,document:win.document,navigator:win.navigator,IS_REACT_ACT_ENVIRONMENT:true})){
+        restore.set(name,Object.getOwnPropertyDescriptor(globalThis,name));
+        Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+      }
+      const React=await import("react");
+      const {createRoot}=await import("react-dom/client");
+      const {QueryClient,QueryClientProvider}=await import("@tanstack/react-query");
+      const {StockR1Dialog}=await import("../src/components/studio/StockR1");
+      const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
+      const element=win.document.createElement("div");win.document.body.appendChild(element);
+      const root=createRoot(element as any);
+      const storageKey="vera-stock-r1-pending:"+id;
+      win.sessionStorage.setItem(storageKey,JSON.stringify(movement));
+      const eventually=async(predicate:()=>boolean)=>{
+        for(let i=0;i<100&&!predicate();i++)await React.act(async()=>{await new Promise(r=>setTimeout(r,10));});
+        expect(predicate()).toBe(true);checks++;
+      };
+      try{
+        const product=await row(id);
+        await React.act(async()=>{root.render(React.createElement(QueryClientProvider,{client:qc},React.createElement(StockR1Dialog,{product,onClose:()=>{}})));});
+        await eventually(()=>Boolean(qc.getQueryData(["inventory-r1",id])) && !element.textContent?.includes("Consultando stock"));
+        eq(JSON.parse(win.sessionStorage.getItem(storageKey)??"null")?.request,movement.request);
+        const retry=Array.from(element.querySelectorAll("button")).find((b:any)=>b.textContent?.includes("Reintentar mismo movimiento")) as any;
+        eq(Boolean(retry&&!retry.disabled),true);
+        await React.act(async()=>retry.click());
+        await eventually(()=>win.sessionStorage.getItem(storageKey)===null);
+        await eventually(()=>!element.textContent?.includes("Hay un movimiento pendiente"));
+      }finally{
+        await React.act(async()=>root.unmount());qc.clear();await win.happyDOM.close();
+        for(const [name,descriptor] of restore){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete (globalThis as any)[name];}
+      }
+    };
+    const initRequest=randomUUID();
+    failUpdateRange="Productos!S2";failUpdateValue="R1";
+    await reject(()=>move("OLD-A","init",{counts:{"40":0,"41":0},request:initRequest}),/Sheets update/);
+    eq(sheets.Productos[1][18],"R1-PENDIENTE");
+    eq((await inventory("OLD-A")).counts,{"40":0,"41":0});
+    eq((await get({context:adminCtx,data:{id:"OLD-A"}})).history.filter((e:any)=>e.request_id===initRequest).length,1);
+    eq((await row("OLD-A")).activo,false);
+    stockFailure=true;
+    eq((await row("OLD-A")).activo,false);
+    eq((await cart("OLD-A","40")).ok,false);
+    stockFailure=false;
+    await retryMovement("OLD-A",{action:"init",counts:{"40":0,"41":0},request:initRequest});
+    eq(sheets.Productos[1][18],"R1");
+    eq((await get({context:adminCtx,data:{id:"OLD-A"}})).history.length,1);
     eq((await row("OLD-A")).activo,false);
     eq((await row("OLD-B")).activo,true);
+    await move("OLD-C","init",{counts:{"41":1}});
     eq((await row("OLD-C")).activo,false);
+    const resumeRequest=randomUUID();
+    failUpdateRange="Productos!G4";
+    await reject(()=>move("OLD-C","resume",{request:resumeRequest}),/Sheets update/);
+    eq(sheets.Productos[3][6],"FALSE");
+    eq((await inventory("OLD-C")).paused,false);
+    eq((await get({context:adminCtx,data:{id:"OLD-C"}})).history.filter((e:any)=>e.request_id===resumeRequest).length,1);
+    eq((await row("OLD-C")).activo,false);
+    await retryMovement("OLD-C",{action:"resume",request:resumeRequest});
+    eq(sheets.Productos[3][6],"TRUE");
+    eq((await row("OLD-C")).activo,true);
+    eq((await get({context:adminCtx,data:{id:"OLD-C"}})).history.length,2);
+    eq((await inventory("OLD-C")).counts,{"41":1});
+    // If the preliminary marker fails, no stock transaction may execute.
+    const oldBRequest=randomUUID();
+    failUpdateRange="Productos!S3";
+    await reject(()=>move("OLD-B","init",{counts:{Único:1},request:oldBRequest}),/Sheets update/);
+    eq(await inventory("OLD-B"),null);
+    eq((await row("OLD-B")).activo,true);
+    // If the DB command fails after the pending marker: not published, retry remains possible.
+    failCommand=true;
+    await reject(()=>move("OLD-B","init",{counts:{Único:1},request:oldBRequest}),/fixture command unavailable/);
+    eq(sheets.Productos[2][18],"R1-PENDIENTE");
+    eq(await inventory("OLD-B"),null);
+    eq((await row("OLD-B")).activo,false);
+    eq((await cart("OLD-B","Único")).ok,false);
+    await move("OLD-B","init",{counts:{Único:1},request:oldBRequest});
+    eq(sheets.Productos[2][18],"R1");
+    eq((await get({context:adminCtx,data:{id:"OLD-B"}})).history.length,1);
+    eq((await row("OLD-B")).activo,true);
+    // The linked legacy republish path must use the same pre-marker before its initial stock.
+    sheets.Productos.push(["OLD-D","Histórico republicación","Zapatillas","60000","","https://fixture.invalid/d.png","TRUE","FALSE","","D","Marca","","","","40","","","OLD-FICHA-D"]);
+    const dIndex=sheets.Productos.length; sheets.PRODUCTOS_ADMIN.push(["OLD-FICHA-D"]);
+    const dAdminIndex=sheets.PRODUCTOS_ADMIN.length;
+    failCommand=true;
+    const dPayload={producto_rowIndex:dAdminIndex,talles:"40",stock:{"40":2}};
+    await reject(()=>publish(dPayload),/fixture command unavailable/);
+    eq(sheets.Productos[dIndex-1][18],"R1-PENDIENTE");
+    eq((await row("OLD-D")).activo,false);
+    stockFailure=true;eq((await cart("OLD-D","40")).ok,false);stockFailure=false;
+    const dResult=await publish(dPayload);
+    eq(dResult.id,"OLD-D");
+    eq(sheets.Productos[dIndex-1][18],"R1");
+    eq((await row("OLD-D")).activo,true);
+    eq((await inventory("OLD-D")).counts,{"40":2});
+    eq((await get({context:adminCtx,data:{id:"OLD-D"}})).history.length,1);
     eq(outsideCalls,0);
     console.log("INTEGRATION_R1_OK",JSON.stringify({checks,fixtureSheetsWrites:writes.length,productionRequests:outsideCalls,finalProduct:id,active:(await row(id)).activo,stock:(await inventory(id)).counts}));
   } finally {

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { applyInventoryVisibility, validPrice, type Inventory } from "./stock-r1";
+import { applyInventoryVisibility, validPrice, isStockManagedMarker, type Inventory } from "./stock-r1";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { selectCleanupRows, type CleanupRow } from "@/lib/offer-rule";
 
@@ -95,7 +95,7 @@ export const listSheetProducts = createServerFn({ method: "GET" }).handler(
       descripcion: r[4] ?? "",
       imagen_url: r[5] ?? "",
       activo_configurado: (r[6] ?? "").toUpperCase() === "TRUE",
-      ...applyInventoryVisibility((r[6] ?? "").toUpperCase() === "TRUE", r[18] === "R1", inventories.get(r[0]), r[14] ?? ""),
+      ...applyInventoryVisibility((r[6] ?? "").toUpperCase() === "TRUE", isStockManagedMarker(r[18]), inventories.get(r[0]), r[14] ?? ""),
       destacado: (r[7] ?? "").toUpperCase() === "TRUE",
       imagenes_extra: r[8] ?? "",
       sku: r[9] ?? "",

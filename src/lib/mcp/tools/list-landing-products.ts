@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { applyInventoryVisibility, type Inventory } from "../../stock-r1";
+import { applyInventoryVisibility, isStockManagedMarker, type Inventory } from "../../stock-r1";
 import { assertAdmin, readRange } from "../helpers";
 
 export default defineTool({
@@ -30,7 +30,7 @@ export default defineTool({
       precio: r[3] ?? "",
       descripcion: r[4] ?? "",
       imagen_url: r[5] ?? "",
-      ...applyInventoryVisibility((r[6] ?? "").toUpperCase() === "TRUE",r[18]==="R1",inventories.get(r[0]),r[14]??""),
+      ...applyInventoryVisibility((r[6] ?? "").toUpperCase() === "TRUE",isStockManagedMarker(r[18]),inventories.get(r[0]),r[14]??""),
       destacado: (r[7] ?? "").toUpperCase() === "TRUE",
     }));
     const filtered = solo_activos ? items.filter((p) => p.activo) : items;

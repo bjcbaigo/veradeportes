@@ -23,12 +23,15 @@ export async function inventoryCommand(input: {id:string; request:string; actor:
   if (error) throw new Error(error.message);
   return data as Inventory;
 }
-export async function ensurePublishInventory(input: {id:string;actor:string;category:string;talles:string;price:string;counts?:Counts;managed?:boolean}) {
+export async function ensurePublishInventory(input: {id:string;actor:string;category:string;talles:string;price:string;counts?:Counts;managed?:boolean;beforeInit?:()=>Promise<void>}) {
   if (!validPrice(input.price)) throw new Error("Ingresá un precio válido mayor a cero.");
   let inventory = await oneInventory(input.id);
   if (!inventory) {
     if (input.managed) throw new Error("No se puede verificar el stock registrado. No se publicó.");
     const counts = validateInitial(input.category,input.talles,input.counts??{});
+    // Para republicaciones históricas, marcar la hoja antes de inicializar el inventario.
+    // No se escribe nada si precio, talles o cantidades no superaron la validación.
+    await input.beforeInit?.();
     inventory = await inventoryCommand({id:input.id,request:crypto.randomUUID(),actor:input.actor,action:"init",counts});
   }
   if (stockTotal(inventory.counts)<1 || inventory.paused) throw new Error("Sin stock disponible o publicación pausada. Reponé y reactivá desde Stock.");

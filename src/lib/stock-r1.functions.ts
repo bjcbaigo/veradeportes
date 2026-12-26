@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { stockCountsSchema, validateInitial, validPrice } from "./stock-r1";
+import { stockCountsSchema, validateInitial, validPrice, STOCK_PENDING_MARKER, isStockManagedMarker } from "./stock-r1";
 
 async function assertAdmin(context: any) {
   const {data,error} = await context.supabase.rpc("has_role",{_user_id:context.userId,_role:"admin"});
@@ -36,6 +36,13 @@ export const changeStockR1 = createServerFn({method:"POST"})
       validateInitial(row[2]??"",row[14]??"",data.counts??{},false);
     } else if(!existing) throw new Error("Primero relevá el stock.");
     if(data.action==="resume" && !validPrice(row[3]??"")) throw new Error("Corregí primero el precio.");
+    // Marca persistente antes de tocar el inventario de una ficha previamente histórica.
+    // Si la escritura falla, no se comitea el movimiento; si falla la BD luego,
+    // la tienda no vuelve al modo histórico. PENDIENTE permite reintentar el primer relevamiento.
+    if(!isStockManagedMarker(row[18])) {
+      await updateCell("Productos","S1","Control_Stock");
+      await updateCell("Productos",`S${index+1}`,STOCK_PENDING_MARKER);
+    }
     const result=await inventoryCommand({...data,actor:context.userId});
     if(row[18]!=="R1") {
       await updateCell("Productos","S1","Control_Stock");
@@ -62,7 +69,7 @@ export const checkPublicStockR1 = createServerFn({method:"POST"})
       const name=row?.[1] || "El artículo";
       if(!row || (row[6]??"").toUpperCase()!=="TRUE")return {ok:false,message:`${name} ya no está publicado.`};
       const inventory=inventories?.get(item.id);
-      if(!inventory && row[18]!=="R1")continue;
+      if(!inventory && !isStockManagedMarker(row[18]))continue;
       if(!inventory || inventory.paused)return {ok:false,message:`${name} está pausado o su stock no se pudo verificar.`};
       const size=item.size || "Único";
       const key=JSON.stringify([item.id,size]);

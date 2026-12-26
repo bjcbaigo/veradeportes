@@ -38,9 +38,8 @@ export function StockR1Dialog({product,onClose}:{product:SheetProduct;onClose:()
   }
   const inv=q.data?.inventory;
   useEffect(()=>{if(inv&&!size)setSize(Object.keys(inv.counts)[0]??"")},[inv,size]);
-  useEffect(()=>{
-    if(pending && (q.data?.history.some((e:any)=>e.request_id===pending.request) || (pending.action==="init" && inv))) setPending(null);
-  },[pending,q.data,inv]);
+  // El evento de base de datos no confirma la escritura en Google Sheets.
+  // Conservar el identificador aunque la consulta ya muestre el movimiento.
   async function submit(action:"init"|"sale"|"restock"|"resume") {
     if(busy)return;
     if(pending && action!==pending.action) return;
@@ -58,16 +57,25 @@ export function StockR1Dialog({product,onClose}:{product:SheetProduct;onClose:()
       }
       setPending(request);setBusy(true);
       await change({data:{id:product.id,...request}});
-      setPending(null);
+      setPending(null); // El servidor confirmó base de datos Y planilla.
       await Promise.all([q.refetch(),qc.invalidateQueries({queryKey:["sheet-products"]})]);
       toast.success(action==="sale"?"Venta registrada":action==="restock"?"Stock repuesto":action==="resume"?"Publicación reactivada":"Stock relevado");
-    }catch(e){toast.error((e as Error).message);if(/insuficiente|inválid|máxima|primero|no se puede reactivar|autorizado/i.test((e as Error).message))setPending(null); await q.refetch();}
+    }catch(e){
+      const message=(e as Error).message;
+      toast.error(message);
+      // Solo errores de rechazo de negocio conocidos; un fallo Sheets o de red es incierto.
+      if(/^(Stock insuficiente para registrar la venta\.|Talle o cantidad inválidos\.|Cantidad máxima excedida\.|No se puede reactivar sin stock\.|Movimiento inválido\.|No autorizado\.?$)/i.test(message))setPending(null);
+      await q.refetch();
+    }
     finally{setBusy(false)}
   }
-  const button=(action:"init"|"sale"|"restock"|"resume",label:string,disabled=false)=><button disabled={busy||disabled||Boolean(pending&&pending.action!==action)} onClick={()=>submit(action)} className="rounded-lg bg-orange-600 text-white px-3 py-2 text-sm font-semibold disabled:opacity-40">{pending?.action===action?"Reintentar mismo movimiento":label}</button>;
+  const button=(action:"init"|"sale"|"restock"|"resume",label:string,disabled=false)=><button disabled={busy||disabled||Boolean(pending)} onClick={()=>submit(action)} className="rounded-lg bg-orange-600 text-white px-3 py-2 text-sm font-semibold disabled:opacity-40">{label}</button>;
   return <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-3"><div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xl bg-white p-4 space-y-3">
     <h2 className="font-bold text-lg">Control de stock</h2><p className="text-sm">{product.nombre}</p>
-    {pending && <p className="text-xs text-amber-700">Hay un movimiento pendiente de confirmar. Reintentá el mismo movimiento para no duplicarlo.</p>}
+    {pending && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 space-y-2">
+      <p className="text-xs text-amber-700">Hay un movimiento pendiente de confirmar. Puede estar registrado en la base, pero falta verificar la planilla. Reintentá el mismo movimiento para no duplicarlo.</p>
+      <button disabled={busy} onClick={()=>submit(pending.action)} className="rounded-lg bg-orange-600 text-white px-3 py-2 text-sm font-semibold disabled:opacity-40">Reintentar mismo movimiento</button>
+    </div>}
     {q.isLoading ? <p>Consultando stock…</p> : q.isError ? <p className="text-red-700">No se pudo verificar el inventario. No se habilitan cambios.</p> : !inv ? <>
       <StockGrid category={product.categoria} talles={product.talles} counts={counts} setCounts={setCounts}/>
       <p className="text-xs text-neutral-500">El relevamiento no supone ventas anteriores. Si cargás cero, la publicación quedará pausada.</p>
